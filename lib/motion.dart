@@ -68,11 +68,11 @@ class _SnackState extends State<_Snack> with SingleTickerProviderStateMixin {
     return Positioned(
       left: 24,
       right: 24,
-      // 아래 탭 바로 위
+      // 아래 탭과 배너 광고(58) 바로 위
       bottom:
           MediaQuery.viewPaddingOf(context).bottom +
           MediaQuery.viewInsetsOf(context).bottom +
-          80,
+          138,
       child: IgnorePointer(
         child: SlideTransition(
           position: Tween(begin: const Offset(0, 2), end: Offset.zero).animate(
