@@ -13,6 +13,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'evening.dart';
 import 'line_break.dart';
 import 'saju.dart';
 import 'store_links.dart';
@@ -203,6 +204,17 @@ class UnseWatdaengApp extends StatelessWidget {
         ),
         side: const BorderSide(color: _ink, width: 1.5),
       ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? _paper : _inkSoft,
+        ),
+        trackColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? _seal : _paper,
+        ),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (s) => s.contains(WidgetState.selected) ? _seal : _inkSoft,
+        ),
+      ),
       bottomSheetTheme: const BottomSheetThemeData(backgroundColor: _paper),
       // 알약 표시 없이 색으로만 고른 탭 표시
       navigationBarTheme: NavigationBarThemeData(
@@ -244,24 +256,97 @@ class Home extends StatefulWidget {
   State<Home> createState() => _HomeState();
 }
 
-class _HomeState extends State<Home> {
+class _HomeState extends State<Home> with WidgetsBindingObserver {
   SharedPreferences? prefs;
   int? dog;
   Profile? profile;
+  int? evening; // 저녁 알림 시각(시). 꺼져 있으면 null
+  DateTime? _openedDay; // 알림으로 열어 둔 운세 날짜
   // 바꾸는 중이어도 기존 값은 지우지 않는다 → 뒤로 가면 그대로
   bool pickingDog = false, editing = false;
 
   @override
   void initState() {
     super.initState();
-    SharedPreferences.getInstance().then(
-      (p) => setState(() {
-        prefs = p;
-        dog = p.getInt('dog');
-        final j = p.getString('profile');
-        profile = j == null ? null : Profile.fromJson(jsonDecode(j));
-      }),
+    WidgetsBinding.instance.addObserver(this);
+    eveningNotifier.onOpen = _openDay;
+    _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    eveningNotifier.onOpen = null;
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final p = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      prefs = p;
+      dog = p.getInt('dog');
+      final j = p.getString('profile');
+      profile = j == null ? null : Profile.fromJson(jsonDecode(j));
+      evening = p.getInt('evening');
+    });
+    if (evening == null) return;
+    _syncEvening();
+    final day = await eveningNotifier.launchedFrom();
+    if (day != null) _openDay(day);
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed) return;
+    setState(() {}); // 자정을 넘겨 돌아왔으면 오늘 운세를 새로 그린다
+    // 30일치만 예약되므로 앱을 볼 때마다 다시 채운다
+    if (evening != null) _syncEvening();
+  }
+
+  void _syncEvening() {
+    final (d, p, h) = (dog, profile, evening);
+    eveningNotifier.schedule(
+      d == null || p == null || h == null
+          ? const []
+          : eveningNotes(dogs[d], p, DateTime.now(), h),
+      h ?? 0,
     );
+  }
+
+  Future<void> setEvening(int? hour) async {
+    if (hour != null && evening == null) {
+      final ok = await eveningNotifier.requestPermission();
+      if (!mounted) return;
+      if (!ok) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: FlowText('알림이 꺼져 있어요. 휴대폰 설정에서 운세왔댕 알림을 켜 주세요'),
+          ),
+        );
+        return;
+      }
+    }
+    hour == null ? prefs!.remove('evening') : prefs!.setInt('evening', hour);
+    setState(() => evening = hour);
+    _syncEvening();
+  }
+
+  /// 알림을 누르면 그날 운세. 다음 날 늦게 눌렀으면 오늘 탭이 곧 그 운세다.
+  void _openDay(DateTime day) {
+    final (d, p) = (dog, profile);
+    if (!mounted || d == null || p == null) return;
+    if (!day.isAfter(DateTime.now())) return;
+    // 꺼진 앱을 알림으로 켜면 launchedFrom 과 onOpen 이 둘 다 올 수 있다
+    if (_openedDay == day) return;
+    _openedDay = day;
+    Navigator.of(context)
+        .push(
+          MaterialPageRoute(
+            builder: (_) => _dayPage(dogs[d], p, day, title: '내일 운세'),
+          ),
+        )
+        .then((_) => _openedDay = null);
   }
 
   void pickDog(int i) {
@@ -270,6 +355,7 @@ class _HomeState extends State<Home> {
       dog = i;
       pickingDog = false;
     });
+    if (evening != null) _syncEvening();
   }
 
   void saveProfile(Profile p) {
@@ -278,6 +364,7 @@ class _HomeState extends State<Home> {
       profile = p;
       editing = false;
     });
+    if (evening != null) _syncEvening();
   }
 
   @override
@@ -304,11 +391,13 @@ class _HomeState extends State<Home> {
       );
     } else {
       page = FortunePage(
-        key: const ValueKey('fortune'),
+        key: ValueKey(DateUtils.dateOnly(DateTime.now())),
         dog: dogs[dog!],
         profile: profile!,
         onChangeDog: () => setState(() => pickingDog = true),
         onEditProfile: () => setState(() => editing = true),
+        evening: evening,
+        onEvening: setEvening,
       );
     }
     // 안드로이드 뒤로 버튼도 앱을 끄지 않고 이전 화면으로
@@ -1089,12 +1178,16 @@ class FortunePage extends StatefulWidget {
   final Dog dog;
   final Profile profile;
   final VoidCallback onChangeDog, onEditProfile;
+  final int? evening;
+  final ValueChanged<int?> onEvening;
   const FortunePage({
     super.key,
     required this.dog,
     required this.profile,
     required this.onChangeDog,
     required this.onEditProfile,
+    required this.evening,
+    required this.onEvening,
   });
   @override
   State<FortunePage> createState() => _FortunePageState();
@@ -1135,7 +1228,14 @@ class _FortunePageState extends State<FortunePage> {
         ],
       ),
       body: switch (tab) {
-        0 => _TodayTab(dog: dog, profile: profile, saju: saju, now: now),
+        0 => _TodayTab(
+          dog: dog,
+          profile: profile,
+          saju: saju,
+          now: now,
+          evening: widget.evening,
+          onEvening: widget.onEvening,
+        ),
         1 => _MoreTab(dog: dog, profile: profile, saju: saju, now: now),
         _ => _SajuTab(dog: dog, profile: profile, saju: saju),
       },
@@ -1172,6 +1272,11 @@ class _FortunePageState extends State<FortunePage> {
 /// 점수에 따른 강아지 표정
 // 총운은 다섯 분야 평균이라 폭이 좁다(중앙 71, 상·하위 10% 78·63). 신남·시무룩이 각각 열흘에 하루쯤 나오게 맞춤
 const goodScore = 78, badScore = 62;
+String dayTier(int score) => score >= goodScore
+    ? '운 좋은 날'
+    : score > badScore
+    ? '무난하고 좋은 날'
+    : '살살 쉬어 가는 날';
 String? moodFor(int score) => score >= goodScore
     ? 'happy'
     : score <= badScore
@@ -1184,11 +1289,15 @@ class _TodayTab extends StatefulWidget {
   final Profile profile;
   final Saju saju;
   final DateTime now;
+  final int? evening;
+  final ValueChanged<int?> onEvening;
   const _TodayTab({
     required this.dog,
     required this.profile,
     required this.saju,
     required this.now,
+    required this.evening,
+    required this.onEvening,
   });
   @override
   State<_TodayTab> createState() => _TodayTabState();
@@ -1275,10 +1384,52 @@ class _TodayTabState extends State<_TodayTab> {
               child: Text('${dog.name} 카드로 자랑하기'),
             ),
           ),
+          _EveningSection(dog, widget.evening, widget.onEvening),
         ],
       ],
     );
   }
+}
+
+/// 저녁 알림 켜기: 매일 저녁 강아지가 내일 운세를 알려 준다
+class _EveningSection extends StatelessWidget {
+  final Dog dog;
+  final int? hour;
+  final ValueChanged<int?> onChanged;
+  const _EveningSection(this.dog, this.hour, this.onChanged);
+
+  @override
+  Widget build(BuildContext context) => _Section('내일 운세 알림', [
+    SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      // 안드로이드는 정확한 시각 권한 없이는 최대 1시간쯤 늦게 띄울 수 있어 "쯤"
+      title: Text('매일 저녁 ${(hour ?? 21) - 12}시쯤'),
+      subtitle: FlowText(
+        '${josa(dog.name, '이', '가')} 내일 운세를 알려 줘요',
+        style: _soft,
+      ),
+      value: hour != null,
+      onChanged: (v) {
+        HapticFeedback.selectionClick();
+        onChanged(v ? 21 : null);
+      },
+    ),
+    if (hour != null) ...[
+      const SizedBox(height: 8),
+      SizedBox(
+        width: double.infinity,
+        child: SegmentedButton<int>(
+          showSelectedIcon: false,
+          segments: [
+            for (final h in const [19, 20, 21, 22])
+              ButtonSegment(value: h, label: Text('${h - 12}시')),
+          ],
+          selected: {hour!},
+          onSelectionChanged: (s) => onChanged(s.first),
+        ),
+      ),
+    ],
+  ]);
 }
 
 /// 기간 운세 한 벌: 도장 + 분야별 + 행운. 오늘 탭과 기간 화면이 같이 쓴다.
@@ -1660,6 +1811,20 @@ class _PeriodPage extends StatelessWidget {
   }
 }
 
+/// 하루 운세 화면(달력 칸, 저녁 알림)
+Widget _dayPage(
+  Dog dog,
+  Profile profile,
+  DateTime d, {
+  String? title,
+}) => _PeriodPage(
+  dog: dog,
+  title: title ?? '${d.month}월 ${d.day}일 운세',
+  pf: dayFortune(Saju.of(profile), profile.male, d),
+  caption:
+      '${d.month}월 ${d.day}일 · ${todayPillar(d).ko}(${todayPillar(d).hanja})일',
+);
+
 /// 한 분야를 기간별로: 오늘부터 7일 흐름 막대 + 오늘 · 이번 달 · 올해(· 내년)
 class _AreaPage extends StatelessWidget {
   final Dog dog;
@@ -1895,13 +2060,7 @@ class _CalendarPageState extends State<_CalendarPage> {
     return InkWell(
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute(
-          builder: (_) => _PeriodPage(
-            dog: widget.dog,
-            title: '${d.month}월 ${d.day}일 운세',
-            pf: dayFortune(widget.saju, widget.profile.male, d),
-            caption:
-                '${d.month}월 ${d.day}일 · ${todayPillar(d).ko}(${todayPillar(d).hanja})일',
-          ),
+          builder: (_) => _dayPage(widget.dog, widget.profile, d),
         ),
       ),
       child: Container(
@@ -1988,7 +2147,7 @@ class _CompatPageState extends State<_CompatPage> {
             ),
           ),
           text: (show) =>
-              '${_josa(dog.name, '이', '가')} 봐준 ${names(show).$1} × ${names(show).$2} 궁합은 ${r.score}점! 우리 궁합도 궁금하면 강아지한테 물어봐.\n${storeFooter()}',
+              '${josa(dog.name, '이', '가')} 봐준 ${names(show).$1} × ${names(show).$2} 궁합은 ${r.score}점! 우리 궁합도 궁금하면 강아지한테 물어봐.\n${storeFooter()}',
         ),
       ),
     );
@@ -2373,7 +2532,7 @@ class _PillarBox extends StatelessWidget {
 // 받는 사람이 귀여워서 저장하고, "내 강아지는 뭐라고 할까?" 궁금해서 설치하게: 강아지 + 도장 점수 + 다섯 강아지 줄
 
 /// 받침 있으면 a, 없으면 b (이/가, 은/는)
-String _josa(String word, String a, String b) {
+String josa(String word, String a, String b) {
   final c = word.runes.last - 0xAC00;
   return word + (c >= 0 && c <= 11171 && c % 28 != 0 ? a : b);
 }
@@ -2430,6 +2589,7 @@ class _ShareCard extends StatelessWidget {
           ),
           Expanded(
             child: Stack(
+              clipBehavior: Clip.none, // 기울어진 도장 모서리가 잘리지 않게
               alignment: Alignment.bottomCenter,
               children: [
                 Column(
@@ -2563,7 +2723,6 @@ class _SharePageState extends State<_SharePage> {
         const SizedBox(height: 16),
         SwitchListTile(
           contentPadding: EdgeInsets.zero,
-          activeTrackColor: _seal,
           title: const Text('카드에 이름 넣기'),
           value: showName,
           onChanged: (v) => setState(() => showName = v),
@@ -2607,11 +2766,7 @@ void openTodayShare(
 ) {
   final pf = dayFortune(saju, profile.male, now);
   final best = pf.areas.reduce((a, b) => a.score >= b.score ? a : b);
-  final tier = pf.total >= goodScore
-      ? '운 좋은 날'
-      : pf.total > badScore
-      ? '무난하고 좋은 날'
-      : '살살 쉬어 가는 날';
+  final tier = dayTier(pf.total);
   String who(bool show) => show ? profile.name : '나';
   HapticFeedback.selectionClick();
   Navigator.of(context).push(
@@ -2650,7 +2805,7 @@ void openTodayShare(
           ),
         ),
         text: (show) =>
-            '${_josa(dog.name, '이', '가')} 봐준 ${who(show)}의 오늘 운세는 ${pf.total}점! 너도 강아지한테 오늘 운세 봐 달라고 해 봐.\n${storeFooter()}',
+            '${josa(dog.name, '이', '가')} 봐준 ${who(show)}의 오늘 운세는 ${pf.total}점! 너도 강아지한테 오늘 운세 봐 달라고 해 봐.\n${storeFooter()}',
       ),
     ),
   );

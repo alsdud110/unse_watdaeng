@@ -7,7 +7,10 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:unse_watdaeng/evening.dart';
 import 'package:unse_watdaeng/main.dart';
+
+import 'evening_test.dart' show FakeNotifier;
 
 /// 실제 글꼴로 모든 화면을 그려, 줄이 단어 중간에서 바뀌거나 화면 밖으로 넘치는 곳을 찾는다.
 Future<void> _loadFonts() async {
@@ -60,6 +63,7 @@ Set<String> _badBreaks(WidgetTester t) {
 
 void main() {
   setUpAll(_loadFonts);
+  setUp(() => eveningNotifier = FakeNotifier());
 
   for (final width in [320.0, 360.0, 411.0]) {
     for (final scale in [1.0, 1.3]) {
@@ -114,6 +118,7 @@ void main() {
         for (final dog in [0, 2]) {
           SharedPreferences.setMockInitialValues({
             'dog': dog,
+            if (dog == 2) 'evening': 21, // 저녁 알림을 켠 모습도 본다
             'profile': jsonEncode({
               'name': '운세보는사람',
               'male': false,
