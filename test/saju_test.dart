@@ -84,7 +84,8 @@ void main() {
       // 甲 vs 己(합) / 甲 vs 庚(상극), 일지·년지는 같게
       final hap = Saju([Pillar.parse('甲午'), Pillar.parse('甲子'), Pillar.parse('己午'), null]);
       final geuk = Saju([Pillar.parse('甲午'), Pillar.parse('甲子'), Pillar.parse('庚午'), null]);
-      final c1 = compat(gab, hap), c2 = compat(gab, geuk);
+      final c1 = compat(gab, hap, Relation.friend, male: true, otherMale: true),
+          c2 = compat(gab, geuk, Relation.friend, male: true, otherMale: true);
       expect(c1.score, greaterThan(c2.score));
       expect(c1.score, inInclusiveRange(30, 99));
       expect(c1.lines.length, inInclusiveRange(3, 4));

@@ -183,6 +183,10 @@ void main() {
           );
           await tap(find.widgetWithText(FilledButton, '궁합 보기'));
           await check('궁합 결과');
+          for (final r in ['친구', '직장 동료']) {
+            await tap(find.text(r));
+            await check('궁합 결과 $r');
+          }
           await tap(find.text('궁합 카드 보내기'));
           await check('궁합 카드');
           await tap(find.byType(BackButton));

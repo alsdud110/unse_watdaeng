@@ -137,6 +137,8 @@ Fortune todayFortune(Saju s, DateTime now, [bool male = false]) {
 }
 
 const _color = ['초록색', '빨간색', '노란색', '흰색', '남색'];
+/// 부족한 오행을 채우는 행운 색
+String luckyColor(int elem) => _color[elem];
 const _direction = ['동쪽', '남쪽', '가운데', '서쪽', '북쪽'];
 const _numbers = [[3, 8], [2, 7], [5, 10], [4, 9], [1, 6]];
 
@@ -421,60 +423,154 @@ const _caution = [
 
 // ───────────── 궁합 ─────────────
 
-class Compat {
-  final int score;
-  final List<String> lines;
-  Compat(this.score, this.lines);
+/// 관계마다 사주에서 보는 별과 자리가 다르다.
+enum Relation {
+  lover('애인'),
+  friend('친구'),
+  coworker('직장 동료');
+
+  final String ko;
+  const Relation(this.ko);
 }
 
-Compat compat(Saju me, Saju other) {
+class Compat {
+  final int score;
+
+  /// (무엇을 봤는지, 풀이). 첫 줄이 가장 중요한 풀이.
+  final List<(String, String)> parts;
+  Compat(this.score, this.parts);
+  List<String> get lines => [for (final (_, text) in parts) text];
+}
+
+/// 일간 풀이. 순서는 십신 0 비겁, 1 식상, 2 재성, 3 관성, 4 인성, 5 천간합
+const _compatText = {
+  Relation.lover: [
+    '닮은 점이 많아 친구처럼 편한 연인이에요. 고집도 닮아서 싸우면 오래가요.',
+    '내가 더 챙겨 주게 되는 사이예요. 받는 사람이 자주 표현해야 오래가요.',
+    '내가 이끌려고 하면 상대가 답답해해요. 정하기 전에 한 번 더 물어봐요.',
+    '상대 말이 세게 들릴 때가 있어요. 서운하면 쌓아 두지 말고 바로 말해요.',
+    '상대가 나를 아껴 주는 사이예요. 고마움을 자주 말해요.',
+    '만나면 자석처럼 끌려요. 사주에서 짝으로 치는 사이예요.',
+  ],
+  Relation.friend: [
+    '사주에서 친구 별에 해당해요. 말하지 않아도 잘 통해요.',
+    '내가 웃겨 주고 챙겨 주는 쪽이에요. 같이 놀 때 제일 즐거워요.',
+    '내 뜻대로 정하기 쉬운 사이예요. 약속은 번갈아 정해요.',
+    '친구 말이 잔소리처럼 들릴 때가 있어요. 농담이 세지지 않게 조심해요.',
+    '힘들 때 찾게 되는 친구예요. 내 얘기를 잘 들어 줘요.',
+    '만나자마자 친해지는 사이예요. 둘이 있으면 시간이 금방 가요.',
+  ],
+  Relation.coworker: [
+    '실력이 비슷해 든든하지만 경쟁도 생겨요. 맡을 일을 먼저 나눠요.',
+    '내가 알려 주고 이끌어 주는 쪽이에요. 상대가 내 아이디어를 잘 살려 줘요.',
+    '내가 일을 맡기고 챙기는 쪽이에요. 부탁할 땐 기한을 분명히 말해요.',
+    '나를 긴장하게 만드는 사람이에요. 까다로운 만큼 배우는 것도 많아요.',
+    '막힐 때 도와주는 사람이에요. 모르는 건 먼저 물어봐요.',
+    '손발이 척척 맞아요. 같이 맡은 일이 빨리 끝나요.',
+  ],
+};
+
+/// 일간 점수: [같은 오행(비겁), 상생(식상·인성), 상극(재성·관성), 천간합]
+/// 친구 = 비겁이 친구 별 · 동료 = 돕는 인성·식상이 으뜸, 재성·관성은 일의 별이라 감점 없음, 비겁은 경쟁
+const _compatGan = {
+  Relation.lover: [4, 10, -8, 18],
+  Relation.friend: [14, 10, -8, 12],
+  Relation.coworker: [-4, 14, 0, 12],
+};
+
+/// 자리 점수(합이면 +, 충이면 −): [자리(애인·친구 일지, 동료 월지), 띠]
+const _compatZhi = {
+  Relation.lover: [14, 5], // 일지 = 배우자 자리
+  Relation.friend: [6, 12], // 년지 = 바깥에서 어울리는 자리
+  Relation.coworker: [12, 5], // 월지 = 사회·일 자리
+};
+
+/// 자리 풀이: [합, 충, 무난]
+const _compatPlace = {
+  Relation.lover: [
+    '배우자 자리끼리 손을 잡아요. 같이 지낼수록 편해져요.',
+    '배우자 자리끼리 부딪혀요. 생활 습관이 달라서 혼자 있는 시간도 필요해요.',
+    '같이 지내기에 무난해요. 작은 습관부터 맞춰 가요.',
+  ],
+  Relation.friend: [
+    '속 얘기를 나눌수록 편해져요.',
+    '오래 붙어 있으면 부딪혀요. 여행 계획은 미리 맞춰요.',
+    '적당한 거리가 편한 사이예요.',
+  ],
+  Relation.coworker: [
+    '일하는 방식이 잘 맞아요. 회의가 금방 끝나요.',
+    '일하는 방식이 달라요. 시작하기 전에 순서를 정해요.',
+    '일하는 방식은 무난하게 맞아요.',
+  ],
+};
+
+/// 두 사람을 바꿔 봐도 점수는 같다.
+Compat compat(Saju me, Saju other, Relation rel, {required bool male, required bool otherMale}) {
   var v = 60;
-  final lines = <String>[];
-  final a = me.me, b = other.me;
-  if ((a - b).abs() == 5) {
-    v += 18;
-    lines.add('일간이 천간합(${ganKo[a]}${ganKo[b]}합)이라 서로에게 자연스럽게 끌려요.');
-  } else {
-    final d = (ganElem(b) - ganElem(a) + 5) % 5;
-    if (d == 0) {
-      v += 6;
-      lines.add('같은 ${elemKo[ganElem(a)]} 기운이라 말하지 않아도 잘 통해요.');
-    } else if (d == 1 || d == 4) {
-      v += 10;
-      lines.add('${elemKo[ganElem(a)]}·${elemKo[ganElem(b)]} 기운이 서로 살려 주는 상생 관계예요.');
-    } else {
-      v -= 8;
-      lines.add('${elemKo[ganElem(a)]}·${elemKo[ganElem(b)]} 기운이 부딪히는 상극이라 양보가 필요해요.');
+  final parts = <(String, String)>[];
+
+  // 1. 일간끼리: 상대가 나에게 어떤 별인지
+  final a = me.me, b = other.me, g = tenGodGroup(a, b);
+  final hap = (a - b).abs() == 5;
+  final ctrl = g == 2 || g == 3;
+  final gan = _compatGan[rel]!;
+  var text = _compatText[rel]![hap ? 5 : g];
+  if (hap) {
+    v += gan[3];
+  } else if (rel == Relation.lover && ctrl) {
+    // 배우자 별: 남자는 재성(2), 여자는 관성(3). 동성이면 정해진 별이 없어 더하지도 빼지도 않는다
+    if (male != otherMale) {
+      final spouse = g == (male ? 2 : 3);
+      v += spouse ? 12 : gan[2];
+      if (spouse) text = '내 사주에서 연인 별에 해당하는 사람이에요. 서로 끌리기 쉬워요.';
     }
-  }
-  final x = me.day.zhi, y = other.day.zhi;
-  if (isHarmony(x, y)) {
-    v += 12;
-    lines.add('일지가 육합이라 함께 지낼수록 편안해지는 사이예요.');
-  } else if (isClash(x, y)) {
-    v -= 12;
-    lines.add('일지가 충이라 생활 리듬이 달라요. 서로의 방식을 인정해 줘요.');
   } else {
-    lines.add('일상 궁합은 무난해요. 작은 습관을 맞춰 가면 좋아요.');
+    v += gan[ctrl ? 2 : g == 0 ? 0 : 1];
   }
+  parts.add(('타고난 기운 · 나 ${elemKo[ganElem(a)]}, 상대 ${elemKo[ganElem(b)]}', text));
+
+  // 2. 자리: 애인·친구는 태어난 날, 동료는 태어난 달
+  final at = rel == Relation.coworker ? 1 : 2;
+  final x = me.pillars[at]!.zhi, y = other.pillars[at]!.zhi;
+  final [place, year] = _compatZhi[rel]!;
+  final how = isHarmony(x, y) ? 0 : isClash(x, y) ? 1 : 2;
+  v += [place, -place, 0][how];
+  final placePart = (at == 1 ? '일하는 자리 · 태어난 달' : '함께 지내기 · 태어난 날', _compatPlace[rel]![how]);
+
+  // 3. 띠: 삼합·충
   final p = me.pillars[0]!.zhi, q = other.pillars[0]!.zhi;
-  if (p != q && p % 4 == q % 4) {
-    v += 8;
-    lines.add('${ddi[p]}띠와 ${ddi[q]}띠는 삼합이라 한 팀처럼 잘 맞아요.');
-  } else if (isClash(p, q)) {
-    v -= 8;
-    lines.add('${ddi[p]}띠와 ${ddi[q]}띠는 충이라 의견이 갈릴 때 잠깐 쉬어 가요.');
-  } else {
-    lines.add('${ddi[p]}띠와 ${ddi[q]}띠는 무난하게 어울려요.');
+  final team = p != q && p % 4 == q % 4, clash = isClash(p, q);
+  v += team ? year : clash ? -year : 0;
+  final yearPart = (
+    '띠 · ${ddi[p]}띠와 ${ddi[q]}띠',
+    team
+        ? '한 팀처럼 잘 뭉치는 띠예요.'
+        : clash
+        ? '의견이 갈리기 쉬운 띠예요. 부딪히면 잠깐 쉬어 가요.'
+        : '무난하게 어울리는 띠예요.',
+  );
+  parts.addAll(rel == Relation.friend ? [yearPart, placePart] : [placePart, yearPart]);
+
+  // 4. 애인만 도화를 본다
+  final d1 = me.day.zhi, d2 = other.day.zhi;
+  if (rel == Relation.lover && (peachOf(d1) == d2 || peachOf(d2) == d1)) {
+    v += 4;
+    parts.add(('매력', '자꾸 눈길이 가는 기운이 있어요.'));
   }
-  // 상대가 내 부족한 오행을 2개 이상 가지면 채워준다고 본다. 한쪽 +4, 서로면 +8.
+
+  // 5. 상대가 내 부족한 오행을 2개 이상 가지면 채워준다고 본다. 한쪽 +4, 서로면 +8.
   final give = other.elemCount[me.weakElem] >= 2, take = me.elemCount[other.weakElem] >= 2;
   if (give) v += 4;
   if (take) v += 4;
-  if (give && take) {
-    lines.add('서로 부족한 기운을 채워 주는 찰떡 조합이에요.');
-  } else if (give || take) {
-    lines.add('한쪽이 상대의 부족한 기운을 채워 줘요. 받은 만큼 표현해요.');
+  if (give || take) {
+    parts.add((
+      '채워 주는 기운',
+      give && take
+          ? '서로 부족한 기운을 채워 줘요.'
+          : give
+          ? '나에게 부족한 ${elemKo[me.weakElem]} 기운을 상대가 채워 줘요.'
+          : '상대에게 부족한 ${elemKo[other.weakElem]} 기운을 내가 채워 줘요.',
+    ));
   }
-  return Compat(v.clamp(30, 99), lines);
+  return Compat(v.clamp(30, 99), parts);
 }

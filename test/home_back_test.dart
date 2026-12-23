@@ -87,6 +87,18 @@ void main() {
     await t.tap(find.widgetWithText(FilledButton, '궁합 보기'));
     await settle(t);
     expect(find.text('둘 사이 풀이'), findsOneWidget);
+    // 결과를 보면서 관계를 바꾸면 그 관계 풀이로 바뀐다
+    // 줄바꿈용 숨은 글자(U+2060)를 빼고 찾는다
+    final month = find.byWidgetPredicate(
+        (w) => w is Text && (w.data ?? '').replaceAll('\u2060', '').contains('태어난 달'),
+        skipOffstage: false);
+    expect(month, findsNothing);
+    await t.scrollUntilVisible(find.text('직장 동료'), -200);
+    await t.tap(find.text('직장 동료'));
+    await settle(t);
+    await t.scrollUntilVisible(find.text('둘 사이 풀이'), 200);
+    await settle(t);
+    expect(month, findsOneWidget);
   });
 
   testWidgets('내 사주 탭 맨 아래에 개인정보 처리방침 링크가 있다', (t) async {

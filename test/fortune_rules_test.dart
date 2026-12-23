@@ -285,45 +285,102 @@ void main() {
       });
     }
 
-    // 규칙표대로 기대 점수: 60 + 일간 + 일지 + 띠 + 부족 오행 보완
-    int expected(Saju a, Saju b) {
+    // 규칙표를 손으로 다시 적어 대조한다: 60 + 일간 + 자리 + 띠 + 도화(애인) + 부족 오행 보완
+    int expected(Saju a, Saju b, Relation r, bool am, bool bm) {
       var v = 60;
       final d = (ganElem(b.me) - ganElem(a.me) + 5) % 5;
-      v += (a.me - b.me).abs() == 5 ? 18 : d == 0 ? 6 : (d == 1 || d == 4) ? 10 : -8;
-      v += isHarmony(a.day.zhi, b.day.zhi) ? 12 : isClash(a.day.zhi, b.day.zhi) ? -12 : 0;
+      final same = d == 0, help = d == 1 || d == 4;
+      final hap = (a.me - b.me).abs() == 5;
+      final dayZ = isHarmony(a.day.zhi, b.day.zhi) ? 1 : isClash(a.day.zhi, b.day.zhi) ? -1 : 0;
+      final am1 = a.pillars[1]!.zhi, bm1 = b.pillars[1]!.zhi;
+      final monZ = isHarmony(am1, bm1) ? 1 : isClash(am1, bm1) ? -1 : 0;
       final p = a.pillars[0]!.zhi, q = b.pillars[0]!.zhi;
-      v += (p != q && p % 4 == q % 4) ? 8 : isClash(p, q) ? -8 : 0;
+      final yr = (p != q && p % 4 == q % 4) ? 1 : isClash(p, q) ? -1 : 0;
+      switch (r) {
+        case Relation.lover:
+          // 남자의 재성 = 여자의 관성 → 남자 쪽이 극하면 배우자 별
+          final star = am == bm ? 0 : (d == 2) == am ? 12 : -8;
+          v += hap ? 18 : same ? 4 : help ? 10 : star;
+          v += 14 * dayZ + 5 * yr;
+          if (peachOf(a.day.zhi) == b.day.zhi || peachOf(b.day.zhi) == a.day.zhi) v += 4;
+        case Relation.friend:
+          v += hap ? 12 : same ? 14 : help ? 10 : -8;
+          v += 6 * dayZ + 12 * yr;
+        case Relation.coworker:
+          v += hap ? 12 : same ? -4 : help ? 14 : 0;
+          v += 12 * monZ + 5 * yr;
+      }
       if (b.elemCount[a.weakElem] >= 2) v += 4;
       if (a.elemCount[b.weakElem] >= 2) v += 4;
       return v.clamp(30, 99);
     }
 
-    test('천간합 5쌍(甲己 乙庚 丙辛 丁壬 戊癸)은 모두 합으로 본다', () {
+    Compat of(Saju a, Saju b, Relation r, {bool male = true, bool otherMale = false}) =>
+        compat(a, b, r, male: male, otherMale: otherMale);
+
+    // 여러 해·달·날에 태어난 40명
+    final crowd = [
+      for (var i = 0; i < 40; i++)
+        Saju.of(Profile('x', true, DateTime(1970, 1, 1).add(Duration(days: i * 397)), false))
+    ];
+
+    test('관계 셋 × 성별 조합 모두 점수가 규칙표와 같고, 두 사람을 바꿔 봐도 같다', () {
+      for (final r in Relation.values) {
+        for (final am in [true, false]) {
+          for (final bm in [true, false]) {
+            for (final a in crowd) {
+              for (final b in crowd) {
+                final s = compat(a, b, r, male: am, otherMale: bm).score;
+                expect(s, expected(a, b, r, am, bm), reason: '$r $am $bm');
+                expect(compat(b, a, r, male: bm, otherMale: am).score, s);
+              }
+            }
+          }
+        }
+      }
+    });
+
+    test('천간합 5쌍(甲己 乙庚 丙辛 丁壬 戊癸)은 애인에게 가장 좋은 풀이', () {
       for (var a = 0; a < 5; a++) {
         final me = byDay(a, a % 2 == 0 ? 2 : 3, 6), you = byDay(a + 5, (a + 5) % 2 == 0 ? 0 : 1, 6);
-        expect(compat(me, you).lines.first, contains('천간합'));
+        expect(of(me, you, Relation.lover).lines.first, contains('짝으로'));
       }
     });
 
-    test('일간 관계 분류(합·상생·비화·상극)와 점수가 규칙표와 정확히 같다', () {
-      final me = byDay(0, 2, 6); // 갑인일, 말띠
-      final cases = {'천간합': byDay(5, 1, 6), '상생': byDay(2, 0, 6), '같은': byDay(0, 0, 6), '상극': byDay(4, 0, 6)};
-      cases.forEach((word, o) {
-        final c = compat(me, o);
-        expect(c.lines.first, contains(word));
-        expect(c.score, expected(me, o), reason: word);
-      });
+    test('애인: 남자는 재성, 여자는 관성만 연인 별. 동성은 별점을 매기지 않는다', () {
+      final gab = byDay(0, 2, 6), mu = byDay(4, 0, 6); // 甲이 戊를 극함
+      const star = '연인 별';
+      expect(of(gab, mu, Relation.lover).lines.first, contains(star)); // 甲 남자 → 재성
+      expect(of(mu, gab, Relation.lover, male: false, otherMale: true).lines.first, contains(star)); // 戊 여자 → 관성
+      expect(of(gab, mu, Relation.lover, male: false, otherMale: true).lines.first, isNot(contains(star)));
+      expect(of(gab, mu, Relation.lover, otherMale: true).lines.first, isNot(contains(star)));
     });
 
-    test('일지 육합(寅亥)·충(寅申), 띠 삼합(寅午)·충(子午)도 규칙표대로', () {
+    test('친구는 비겁(친구 별), 동료는 인성·식상이 가장 높다', () {
       final me = byDay(0, 2, 6);
-      for (final o in [byDay(3, 11, 6), byDay(2, 8, 6), byDay(2, 2, 2), byDay(2, 2, 0)]) {
-        expect(compat(me, o).score, expected(me, o));
+      expect(of(me, byDay(0, 0, 6), Relation.friend).lines.first, contains('친구 별'));
+      expect(of(me, byDay(8, 0, 6), Relation.coworker).lines.first, contains('도와주는')); // 癸水·壬水 → 인성
+      expect(of(me, byDay(6, 0, 6), Relation.coworker).lines.first, contains('긴장')); // 庚 → 관성
+    });
+
+    test('동료는 태어난 달, 애인·친구는 태어난 날을 본다', () {
+      final me = byDay(0, 2, 6), clash = byDay(2, 8, 6);
+      expect(of(me, clash, Relation.lover).lines.join(), contains('배우자 자리끼리 부딪혀요'));
+      expect(of(me, clash, Relation.friend).lines.join(), contains('오래 붙어 있으면'));
+      final work = of(me, clash, Relation.coworker);
+      expect(work.parts.map((e) => e.$1).join(), contains('태어난 달'));
+      expect(work.lines.join(), isNot(contains('배우자')));
+    });
+
+    test('관계마다 높음·보통·낮음이 모두 나오고 한쪽으로 쏠리지 않는다', () {
+      for (final r in Relation.values) {
+        final all = [for (final a in crowd) for (final b in crowd) of(a, b, r).score];
+        final hi = all.where((s) => s >= 80).length / all.length, lo = all.where((s) => s < 60).length / all.length;
+        // ignore: avoid_print
+        print('$r 80↑ ${(hi * 100).round()}% · 60↓ ${(lo * 100).round()}% · 평균 ${(all.reduce((a, b) => a + b) / all.length).round()}');
+        expect(hi, inInclusiveRange(0.05, 0.35), reason: '$r');
+        expect(lo, inInclusiveRange(0.05, 0.45), reason: '$r');
       }
-      expect(compat(me, byDay(3, 11, 6)).lines.join(), contains('육합'));
-      expect(compat(me, byDay(2, 8, 6)).lines.join(), contains('일지가 충'));
-      expect(compat(me, byDay(2, 2, 2)).lines.join(), contains('삼합'));
-      expect(compat(me, byDay(2, 2, 0)).lines.join(), contains('충이라 의견'));
     });
   });
 
