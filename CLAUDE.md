@@ -26,6 +26,7 @@
   - `SpeechBubble`(꼬리 말풍선, 한 글자씩 타이핑) · `DogTalk`(말풍선+강아지, 탭하면 다음 대사; 대사 목록 = 화면별 문구 + `Dog.taps`)
   - 표정: 운세 탭은 1.6초 think → 결과 공개(총운 78점↑ happy, 62점↓ sad = `goodScore`/`badScore`, 각각 1년 중 약 12%·8%). 도장 大吉/吉/小吉, 달력 빨간 칸도 같은 기준. 쓰다듬으면 1.5초 happy. 표정 그림이 없으면 기본 그림
   - 강아지 선택은 옆으로 넘기는 PageView, 배경이 강아지 색으로 바뀜
+  - 정보 입력(`ProfilePage`) 배치: 강아지는 모든 단계에서 같은 자리·크기, 답하는 부분은 남은 공간 가운데, '다음'은 맨 아래 고정(키보드가 뜨면 그 위). 이름 단계만 키보드 높이만큼 강아지가 작아진다
   - `_FortuneBody`(도장 + 분야별 `_AreaRow` + 행운)를 오늘 탭과 `_PeriodPage` 가 같이 씀. 분야 아이콘은 `assets/icons/{money,love,work,health,people,luck}.png`
 - `lib/evening.dart` — 밤 알림: 매일 **밤 11시 고정**(대표 결정) **다음 날** 운세. 제목은 강아지별 7개(`noteTitles`), 본문은 점수대별(`noteBodies`)을 날짜 순서로 돌려 쓴다. 늦으면 자정을 넘길 수 있어 본문에 "내일(24일)"처럼 날짜를 꼭 넣는다. 서버 없이 `flutter_local_notifications` 로 30일치를 하루씩 예약하고 앱을 열 때마다 다시 채운다. 누르면 내일 운세 화면. 안드로이드는 최대 1시간쯤 늦게 뜰 수 있어 화면에 "11시쯤"으로 적는다. 켜고 끄기는 오늘 탭 맨 아래, 기본은 꺼짐. 잠금 화면에 뜨므로 이름은 넣지 않는다. 테스트는 `eveningNotifier` 를 가짜로 바꾼다(`test/evening_test.dart`)
 - `test/dog_talk_test.dart` — 강아지 탭 → 대사 넘김, 점수별 표정
