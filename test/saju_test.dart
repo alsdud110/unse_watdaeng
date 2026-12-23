@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show DateUtils;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:unse_watdaeng/saju.dart';
 
@@ -12,6 +13,27 @@ void main() {
     final s = Saju.of(Profile('a', true, DateTime(2000, 1, 1), false));
     expect(s.pillars[3], isNull);
     expect(s.elemCount.reduce((a, b) => a + b), 6);
+  });
+
+  test('음력 생일: 2월 29·30일도 되고, 없는 날·안 온 날은 알려 준다', () {
+    DateTime? at(Ymd v, {bool leap = false}) => birthOf(v, lunar: true, leap: leap);
+    // 1920~2026년의 모든 음력 달: 날수만큼은 다 되고 그다음 날은 없는 날
+    var feb30 = 0;
+    for (var y = 1920; y < 2026; y++) {
+      for (var m = 1; m <= 12; m++) {
+        final n = lunarMonthDays(y, m, false);
+        expect(n, anyOf(29, 30));
+        final first = at((y, m, 1))!, last = at((y, m, n))!;
+        expect(DateUtils.dateOnly(last).difference(DateUtils.dateOnly(first)).inHours / 24, closeTo(n - 1, 0.1), reason: '$y-$m');
+        expect(at((y, m, 31)), isNull);
+        if (n == 29) expect(birthError((y, m, 30), lunar: true, leap: false), contains('없는 음력'));
+        if (m == 2 && n == 30) feb30++;
+      }
+    }
+    expect(feb30, greaterThan(30)); // 드물지 않다: 해의 절반쯤
+    expect(birthError((DateTime.now().year, 12, 29), lunar: true, leap: false), contains('아직'));
+    expect(birthError((1995, 1, 1), lunar: false, leap: false), isNull);
+    expect(birthError((1995, 1, 1), lunar: true, leap: true), contains('없는 음력'));
   });
 
   test('십신·음력 변환', () {

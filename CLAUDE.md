@@ -34,6 +34,7 @@
   - 정보 입력(`ProfilePage`) 배치: 강아지는 모든 단계에서 같은 자리·크기, 답하는 부분은 남은 공간 가운데, '다음'은 맨 아래 고정(키보드가 뜨면 그 위). 이름 단계만 키보드 높이만큼 강아지가 작아진다
   - `_FortuneBody`(점수 + 분야별 `_AreaRow` + 행운)를 오늘 탭과 `_PeriodPage` 가 같이 씀. 분야 아이콘은 `assets/icons/{money,love,work,health,people,luck}.png`, 운세 모음은 `{moon,sunrise,calendar,puzzle}.png`(이번 달·신년·달력·궁합, 한 그림을 두 뜻으로 쓰지 않는다), 오행 그림은 `{wood,fire,earth,metal,water}.png`(ChatGPT 로 기존 아이콘을 그림체 기준으로 첨부해 만듦, 192px 투명)
 - `lib/motion.dart` — 모션 규칙(app-polish): `showAppSnack`(기본 SnackBar 대신, 아래에서 올라왔다 사라짐), `SpringPop`(아래 탭 아이콘), `LinearSpinner`(카드 만드는 중), 글자 애니메이션 `LineStagger`(탭 제목)·`WordRise`(운세 제목)·`BlurInText`(궁합 이름표)·`RollText`(달력의 달). 한 화면에 2개까지. '동작 줄이기'면 글자 애니메이션과 스프링은 멈춤
+- `lib/birth_wheel.dart` — 생일 휠 `BirthWheel`(온보딩·궁합 공용). 양력은 기본 `CupertinoDatePicker`, 음력은 같은 모양의 `LunarDatePicker`(달마다 실제 29·30일, 없는 날은 흐리게). 고른 날짜는 `Ymd`(음력 2월 30일은 DateTime 에 못 담음), 검사와 변환은 saju.dart 의 `birthError`·`birthOf`
 - `lib/evening.dart` — 밤 알림: 매일 **밤 11시 고정**(대표 결정) **다음 날** 운세. 제목은 강아지별 7개(`noteTitles`), 본문은 점수대별(`noteBodies`)을 날짜 순서로 돌려 쓴다. 늦으면 자정을 넘길 수 있어 본문에 "내일(24일)"처럼 날짜를 꼭 넣는다. 서버 없이 `flutter_local_notifications` 로 30일치를 하루씩 예약하고 앱을 열 때마다 다시 채운다. 누르면 내일 운세 화면. 안드로이드는 최대 1시간쯤 늦게 뜰 수 있어 화면에 "11시쯤"으로 적는다. 켜고 끄기는 오늘 탭 맨 아래, 기본은 꺼짐. 잠금 화면에 뜨므로 이름은 넣지 않는다. 테스트는 `eveningNotifier` 를 가짜로 바꾼다(`test/evening_test.dart`)
 - `test/dog_talk_test.dart` — 강아지 탭 → 대사 넘김, 점수별 표정
 - `test/profile_picker_test.dart` — 대화형 입력: 이름 → 성별 → 생일 휠 → 시간 휠 → 확인 후 저장

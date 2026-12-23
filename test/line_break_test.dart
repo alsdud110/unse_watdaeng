@@ -7,6 +7,7 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:unse_watdaeng/birth_wheel.dart';
 import 'package:unse_watdaeng/evening.dart';
 import 'package:unse_watdaeng/main.dart';
 
@@ -32,7 +33,8 @@ String _show(String s) => s.replaceAll('\u2060', '').replaceAll('\u00A0', ' ');
 Set<String> _badBreaks(WidgetTester t) {
   final bad = <String>{};
   final wheels = {
-    for (final e in find.byType(CupertinoDatePicker).evaluate()) e.renderObject,
+    for (final type in [CupertinoDatePicker, LunarDatePicker])
+      for (final e in find.byType(type).evaluate()) e.renderObject,
   }; // 날짜 휠은 시스템 글꼴이라 여기서는 폭을 잴 수 없다(기기에서 확인)
   void visit(RenderObject o) {
     if (wheels.contains(o)) return;

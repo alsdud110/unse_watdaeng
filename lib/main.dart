@@ -13,6 +13,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'birth_wheel.dart';
 import 'evening.dart';
 import 'line_break.dart';
 import 'motion.dart';
@@ -982,9 +983,9 @@ class _ProfilePageState extends State<ProfilePage> {
   late final name = TextEditingController(text: p?.name);
   late bool male = p?.male ?? false, timeKnown = p?.timeKnown ?? true;
   bool lunar = false, leap = false; // 저장은 양력으로만 해서 수정 땐 양력으로 보여 준다
-  late DateTime date = p == null
-      ? DateTime(1995, 1, 1)
-      : DateTime(p!.birth.year, p!.birth.month, p!.birth.day);
+  late Ymd date = p == null
+      ? (1995, 1, 1)
+      : (p!.birth.year, p!.birth.month, p!.birth.day);
   late DateTime time = p != null && p!.timeKnown
       ? p!.birth
       : DateTime(2000, 1, 1, 12);
@@ -998,7 +999,7 @@ class _ProfilePageState extends State<ProfilePage> {
 
   String get _n => name.text.trim();
   String get _dateLabel =>
-      '${lunar ? '음력 ' : ''}${date.year}년 ${date.month}월 ${date.day}일${lunar && leap ? '(윤달)' : ''}';
+      '${lunar ? '음력 ' : ''}${date.$1}년 ${date.$2}월 ${date.$3}일${lunar && leap ? '(윤달)' : ''}';
 
   // 아래에 고정된 다음 버튼을 가리지 않게 그 위에 띄운다
   void _snack(String m) => ScaffoldMessenger.of(context).showSnackBar(
@@ -1011,10 +1012,9 @@ class _ProfilePageState extends State<ProfilePage> {
 
   void _next() {
     if (step == 0 && _n.isEmpty) return _snack('이름(별명)을 알려주세요');
-    if (step == 2 &&
-        lunar &&
-        lunarToSolar(date.year, date.month, date.day, leap) == null) {
-      return _snack('없는 음력 날짜예요. 윤달 여부를 확인해 주세요');
+    if (step == 2) {
+      final error = birthError(date, lunar: lunar, leap: leap);
+      if (error != null) return _snack(error);
     }
     FocusScope.of(context).unfocus();
     setState(() => step++);
@@ -1023,9 +1023,7 @@ class _ProfilePageState extends State<ProfilePage> {
   void _back() => step == 0 ? widget.onBack?.call() : setState(() => step--);
 
   void _submit() {
-    final d = lunar
-        ? lunarToSolar(date.year, date.month, date.day, leap)!
-        : date;
+    final d = birthOf(date, lunar: lunar, leap: leap)!;
     widget.onSave(
       Profile(
         _n,
@@ -1046,20 +1044,12 @@ class _ProfilePageState extends State<ProfilePage> {
   };
 
   // 아이폰 알림 설정처럼 화면 안에서 돌리는 휠
-  Widget _wheel(
-    CupertinoDatePickerMode mode,
-    DateTime init,
-    ValueChanged<DateTime> on,
-  ) => SizedBox(
+  Widget _timeWheel() => SizedBox(
     height: 200,
     child: CupertinoDatePicker(
-      key: ValueKey(mode),
-      mode: mode,
-      initialDateTime: init,
-      minimumYear: 1920,
-      maximumDate: mode == CupertinoDatePickerMode.date ? DateTime.now() : null,
-      dateOrder: DatePickerDateOrder.ymd,
-      onDateTimeChanged: on,
+      mode: CupertinoDatePickerMode.time,
+      initialDateTime: time,
+      onDateTimeChanged: (t) => time = t,
     ),
   );
 
@@ -1102,7 +1092,10 @@ class _ProfilePageState extends State<ProfilePage> {
           ButtonSegment(value: true, label: Text('음력')),
         ],
         selected: {lunar},
-        onSelectionChanged: (s) => setState(() => lunar = s.first),
+        onSelectionChanged: (s) => setState(() {
+          lunar = s.first;
+          date = switchCalendar(date, toLunar: lunar);
+        }),
       ),
       if (lunar)
         CheckboxListTile(
@@ -1111,14 +1104,18 @@ class _ProfilePageState extends State<ProfilePage> {
           title: const Text('윤달이에요'),
           contentPadding: EdgeInsets.zero,
         ),
-      _wheel(
-        CupertinoDatePickerMode.date,
-        date,
-        (d) => setState(() => date = DateTime(d.year, d.month, d.day)),
+      SizedBox(
+        height: 200,
+        child: BirthWheel(
+          lunar: lunar,
+          leap: leap,
+          value: date,
+          onChanged: (d) => setState(() => date = d),
+        ),
       ),
     ],
     3 => [
-      _wheel(CupertinoDatePickerMode.time, time, (t) => time = t),
+      _timeWheel(),
       const SizedBox(height: 8),
       TextButton(
         onPressed: () {
@@ -2231,7 +2228,7 @@ class _CompatPageState extends State<_CompatPage> {
   final name = TextEditingController();
   final scroll = ScrollController();
   bool male = true;
-  DateTime date = DateTime(1995, 1, 1);
+  Ymd date = (1995, 1, 1);
   bool lunar = false, leap = false, timeKnown = false;
   DateTime time = DateTime(2000, 1, 1, 12);
   Relation rel = Relation.lover;
@@ -2261,12 +2258,9 @@ class _CompatPageState extends State<_CompatPage> {
   String _firstLine(Compat r) => '${r.lines.first.split('. ').first}.';
 
   void _see() {
-    final d = lunar
-        ? lunarToSolar(date.year, date.month, date.day, leap)
-        : date;
-    if (d == null) {
-      return showAppSnack(context, '없는 음력 날짜예요. 윤달 여부를 확인해 주세요');
-    }
+    final error = birthError(date, lunar: lunar, leap: leap);
+    if (error != null) return showAppSnack(context, error);
+    final d = birthOf(date, lunar: lunar, leap: leap)!;
     FocusScope.of(context).unfocus();
     HapticFeedback.mediumImpact();
     setState(
@@ -2406,7 +2400,10 @@ class _CompatPageState extends State<_CompatPage> {
                 ButtonSegment(value: true, label: Text('음력')),
               ],
               selected: {lunar},
-              onSelectionChanged: (s) => setState(() => lunar = s.first),
+              onSelectionChanged: (s) => setState(() {
+                lunar = s.first;
+                date = switchCalendar(date, toLunar: lunar);
+              }),
             ),
             if (lunar)
               CheckboxListTile(
@@ -2417,14 +2414,11 @@ class _CompatPageState extends State<_CompatPage> {
               ),
             SizedBox(
               height: 180,
-              child: CupertinoDatePicker(
-                mode: CupertinoDatePickerMode.date,
-                initialDateTime: date,
-                minimumYear: 1920,
-                maximumDate: DateTime.now(),
-                dateOrder: DatePickerDateOrder.ymd,
-                onDateTimeChanged: (d) =>
-                    date = DateTime(d.year, d.month, d.day),
+              child: BirthWheel(
+                lunar: lunar,
+                leap: leap,
+                value: date,
+                onChanged: (d) => date = d,
               ),
             ),
             SwitchListTile(
