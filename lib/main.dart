@@ -1264,6 +1264,8 @@ class _Choice extends StatelessWidget {
 }
 
 String _areaIcon(Area a) => 'assets/icons/${a.name}.png';
+String _elemIcon(int e) =>
+    'assets/icons/${const ['wood', 'fire', 'earth', 'metal', 'water'][e]}.png';
 const _luckIcon = 'assets/icons/luck.png';
 
 /// 운세 화면: 아래 탭 셋(오늘 · 운세 모음 · 내 사주)
@@ -2423,17 +2425,13 @@ class _SajuTab extends StatelessWidget {
           style: const TextStyle(fontSize: 16, height: 1.6),
         ),
         _Section('내가 가진 기운', [
-          IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _Power('많은 기운', saju.strongElem),
-                const SizedBox(width: 12),
-                _Power('부족한 기운', saju.weakElem),
-              ],
-            ),
+          _Power('많은 기운', saju.strongElem, elemMany[saju.strongElem]),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Divider(),
           ),
-          const SizedBox(height: 16),
+          _Power('부족한 기운', saju.weakElem, elemLack[saju.weakElem]),
+          const SizedBox(height: 20),
           Wrap(
             spacing: 16,
             runSpacing: 4,
@@ -2442,14 +2440,7 @@ class _SajuTab extends StatelessWidget {
                 Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Container(
-                      width: 8,
-                      height: 8,
-                      decoration: BoxDecoration(
-                        color: _elemColors[e],
-                        shape: BoxShape.circle,
-                      ),
-                    ),
+                    Image.asset(_elemIcon(e), width: 20, height: 20),
                     const SizedBox(width: 4),
                     Text('${elemKo[e]} ${saju.elemCount[e]}', style: _soft),
                   ],
@@ -2476,28 +2467,31 @@ class _SajuTab extends StatelessWidget {
   }
 }
 
-/// 많은·부족한 기운 한 칸. 쉬운 말(불)을 크게.
+/// 많은·부족한 기운 한 줄: 그림 · 이름 크게 · 무슨 뜻인지 한마디.
 class _Power extends StatelessWidget {
-  final String label;
+  final String label, meaning;
   final int elem;
-  const _Power(this.label, this.elem);
+  const _Power(this.label, this.elem, this.meaning);
   @override
-  Widget build(BuildContext context) => Expanded(
-    child: Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: _elemColors[elem].withValues(alpha: 0.18),
-        borderRadius: _corner,
+  Widget build(BuildContext context) => Row(
+    children: [
+      Image.asset(_elemIcon(elem), width: 80, height: 80),
+      const SizedBox(width: 20),
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FlowText(label, style: _soft),
+            FitLine(elemKo[elem], style: _serif(28)),
+            const SizedBox(height: 4),
+            FlowText(
+              meaning,
+              style: const TextStyle(fontSize: 15, height: 1.5),
+            ),
+          ],
+        ),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          FitLine(label, style: const TextStyle(fontSize: 14, color: _ink)),
-          const SizedBox(height: 4),
-          FitLine(elemKo[elem], style: _serif(40)),
-        ],
-      ),
-    ),
+    ],
   );
 }
 
