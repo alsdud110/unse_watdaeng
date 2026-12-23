@@ -1376,37 +1376,32 @@ class _FortunePageState extends State<FortunePage> {
               ),
         ],
       ),
-      bottomNavigationBar: DecoratedBox(
-        decoration: const BoxDecoration(
-          border: Border(top: BorderSide(color: _rule)),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const BottomBanner(), // 세 탭이 같이 쓰는 배너, 늘 같은 자리
-            NavigationBar(
-              selectedIndex: tab,
-              onDestinationSelected: pick,
-              destinations: [
-                NavigationDestination(
-                  icon: _tabIcon(0, Icons.wb_sunny_outlined),
-                  selectedIcon: _tabIcon(0, Icons.wb_sunny_rounded),
-                  label: '오늘',
-                ),
-                NavigationDestination(
-                  icon: _tabIcon(1, Icons.grid_view_outlined),
-                  selectedIcon: _tabIcon(1, Icons.grid_view_rounded),
-                  label: '운세 모음',
-                ),
-                NavigationDestination(
-                  icon: _tabIcon(2, Icons.person_outline_rounded),
-                  selectedIcon: _tabIcon(2, Icons.person_rounded),
-                  label: '내 사주',
-                ),
-              ],
-            ),
-          ],
-        ),
+      bottomNavigationBar: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const BottomBanner(), // 세 탭이 같이 쓰는 배너, 늘 같은 자리
+          NavigationBar(
+            selectedIndex: tab,
+            onDestinationSelected: pick,
+            destinations: [
+              NavigationDestination(
+                icon: _tabIcon(0, Icons.wb_sunny_outlined),
+                selectedIcon: _tabIcon(0, Icons.wb_sunny_rounded),
+                label: '오늘',
+              ),
+              NavigationDestination(
+                icon: _tabIcon(1, Icons.grid_view_outlined),
+                selectedIcon: _tabIcon(1, Icons.grid_view_rounded),
+                label: '운세 모음',
+              ),
+              NavigationDestination(
+                icon: _tabIcon(2, Icons.person_outline_rounded),
+                selectedIcon: _tabIcon(2, Icons.person_rounded),
+                label: '내 사주',
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
