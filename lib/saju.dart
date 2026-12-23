@@ -54,6 +54,24 @@ DateTime? lunarToSolar(int y, int m, int d, bool leap) {
   }
 }
 
+/// 고른 날짜 숫자(년, 월, 일). 음력 2월 30일은 DateTime 에 담을 수 없어 따로 둔다
+typedef Ymd = (int, int, int);
+
+/// 음력 그 달의 날수(29·30). 없는 윤달이면 30 으로 두고 birthError 가 알려 준다
+int lunarMonthDays(int y, int m, bool leap) =>
+    LunarMonth.fromYm(y, leap ? -m : m)?.getDayCount() ?? 30;
+
+/// 고른 생일을 양력으로. 없는 음력 날짜면 null.
+DateTime? birthOf(Ymd v, {required bool lunar, required bool leap}) =>
+    lunar ? lunarToSolar(v.$1, v.$2, v.$3, leap) : DateTime(v.$1, v.$2, v.$3);
+
+/// 생일로 쓸 수 없으면 알려 줄 말, 괜찮으면 null
+String? birthError(Ymd v, {required bool lunar, required bool leap}) {
+  final d = birthOf(v, lunar: lunar, leap: leap);
+  if (d == null) return '없는 음력 날짜예요. 윤달 여부를 확인해 주세요';
+  return d.isAfter(DateTime.now()) ? '아직 오지 않은 날이에요' : null;
+}
+
 class Saju {
   final List<Pillar?> pillars; // 년, 월, 일, 시(모르면 null)
   Saju(this.pillars);

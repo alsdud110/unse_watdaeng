@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:unse_watdaeng/birth_wheel.dart';
 import 'package:unse_watdaeng/main.dart';
 import 'package:unse_watdaeng/saju.dart';
 
@@ -44,6 +45,44 @@ void main() {
     expect(saved!.male, isFalse);
     expect(saved!.timeKnown, isFalse);
     expect(DateUtils.dateOnly(saved!.birth), DateTime(1995, 1, 1));
+  });
+
+  testWidgets('음력 2월 30일을 휠로 골라 저장할 수 있다', (t) async {
+    t.view.physicalSize = const Size(1179, 2556);
+    t.view.devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    // 2월이 30일까지 있는 해
+    final y = [for (var y = 1990; y < 2010; y++) if (lunarMonthDays(y, 2, false) == 30) y].first;
+    Profile? saved;
+    await t.pumpWidget(MaterialApp(
+      locale: const Locale('ko'),
+      supportedLocales: const [Locale('ko')],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      home: ProfilePage(
+        dog: dogs[0],
+        initial: Profile('민영', false, DateTime(y, 2, 28, 12), false),
+        onSave: (p) => saved = p,
+      ),
+    ));
+    await settle(t);
+    await t.tap(find.text('다음'));
+    await settle(t);
+    await t.tap(find.text('여자'));
+    await settle(t);
+    await t.tap(find.text('음력'));
+    await settle(t);
+    final days = find.descendant(of: find.byType(LunarDatePicker), matching: find.byType(CupertinoPicker)).last;
+    final c = t.widget<CupertinoPicker>(days).scrollController!;
+    c.animateToItem(c.selectedItem + 2, duration: const Duration(milliseconds: 200), curve: Curves.linear);
+    await settle(t);
+    await settle(t);
+    await t.tap(find.text('다음'));
+    await settle(t);
+    await t.tap(find.text('시간은 몰라요'));
+    await settle(t);
+    await t.tap(find.text('네, 맞아요'));
+    await settle(t);
+    expect(DateUtils.dateOnly(saved!.birth), lunarToSolar(y, 2, 30, false));
   });
 
   testWidgets('강아지와 다음 버튼은 단계가 바뀌어도 제자리, 키보드가 올라와도 다 보인다', (t) async {
