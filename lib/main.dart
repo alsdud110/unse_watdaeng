@@ -128,6 +128,20 @@ const _elemColors = [
   Color(0xFF4A78C2),
 ];
 
+/// 끝까지 스크롤해도 화면이 늘어나거나 튕기지 않게 한다(대표 결정).
+class _FlatScroll extends MaterialScrollBehavior {
+  const _FlatScroll();
+  @override
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) => child;
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) =>
+      const ClampingScrollPhysics();
+}
+
 class UnseWatdaengApp extends StatelessWidget {
   const UnseWatdaengApp({super.key});
 
@@ -138,6 +152,7 @@ class UnseWatdaengApp extends StatelessWidget {
     locale: const Locale('ko'),
     supportedLocales: const [Locale('ko')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
+    scrollBehavior: const _FlatScroll(),
     theme: ThemeData(
       fontFamily: 'GowunDodum',
       fontFamilyFallback: _hanja,
@@ -262,6 +277,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   int? dog;
   Profile? profile;
   bool nightNote = false; // 밤 11시 내일 운세 알림
+  Object? _seen; // 오늘 결과를 이미 본 (날짜, 강아지, 정보). 같으면 다시 고민하지 않는다
   DateTime? _openedDay; // 알림으로 열어 둔 운세 날짜
   // 바꾸는 중이어도 기존 값은 지우지 않는다 → 뒤로 가면 그대로
   bool pickingDog = false, editing = false;
@@ -388,8 +404,11 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         onBack: back,
       );
     } else {
+      final now = (DateUtils.dateOnly(DateTime.now()), dog, profile);
       page = FortunePage(
-        key: ValueKey(DateUtils.dateOnly(DateTime.now())),
+        key: ValueKey(now.$1),
+        seen: _seen == now,
+        onSeen: () => _seen = now,
         dog: dogs[dog!],
         profile: profile!,
         onChangeDog: () => setState(() => pickingDog = true),
@@ -791,114 +810,134 @@ class _DogSelectPageState extends State<DogSelectPage> {
   @override
   Widget build(BuildContext context) {
     final dogSize = min(230.0, MediaQuery.sizeOf(context).height * 0.27);
-    return AnimatedContainer(
-      duration: const Duration(milliseconds: 400),
-      color: Color.alphaBlend(dogs[page].color.withValues(alpha: 0.25), _paper),
-      child: Scaffold(
-        backgroundColor: Colors.transparent,
-        body: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Padding(
-                padding: EdgeInsets.fromLTRB(
-                  24,
-                  widget.onBack == null ? 24 : 0,
-                  24,
-                  0,
+    return _FitText(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 400),
+        color: Color.alphaBlend(
+          dogs[page].color.withValues(alpha: 0.25),
+          _paper,
+        ),
+        child: Scaffold(
+          backgroundColor: Colors.transparent,
+          body: SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    24,
+                    widget.onBack == null ? 24 : 0,
+                    24,
+                    0,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (widget.onBack != null)
+                        Transform.translate(
+                          offset: const Offset(-12, 0),
+                          child: IconButton(
+                            tooltip: '뒤로',
+                            icon: const Icon(
+                              Icons.arrow_back_ios_new,
+                              size: 20,
+                            ),
+                            onPressed: widget.onBack,
+                          ),
+                        ),
+                      Text('운세왔댕', style: _serif(40)),
+                      const SizedBox(height: 4),
+                      const FlowText(
+                        '오늘은 누구한테 사주를 볼까요?',
+                        style: TextStyle(fontSize: 16, color: _inkSoft),
+                      ),
+                    ],
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (widget.onBack != null)
-                      Transform.translate(
-                        offset: const Offset(-12, 0),
-                        child: IconButton(
-                          tooltip: '뒤로',
-                          icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-                          onPressed: widget.onBack,
+                Expanded(
+                  child: PageView.builder(
+                    controller: pager,
+                    itemCount: dogs.length,
+                    onPageChanged: (p) {
+                      HapticFeedback.selectionClick();
+                      setState(() => page = p);
+                    },
+                    itemBuilder: (context, i) {
+                      final d = dogs[i];
+                      return AnimatedScale(
+                        scale: i == page ? 1 : 0.86,
+                        duration: const Duration(milliseconds: 300),
+                        child: // 짧은 화면이나 큰 글자에서 넘칠 때만 통째로 줄어든다
+                        LayoutBuilder(
+                          builder: (context, box) => FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: SizedBox(
+                              width: box.maxWidth,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  DogTalk(
+                                    dog: d,
+                                    lines: [d.intro, ...d.taps],
+                                    size: dogSize,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.baseline,
+                                    textBaseline: TextBaseline.alphabetic,
+                                    children: [
+                                      Text(d.name, style: _serif(28)),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: FlowText(d.breed, style: _soft),
+                                      ),
+                                      Text(
+                                        '${i + 1} / ${dogs.length}',
+                                        style: _serif(14, color: _inkSoft),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 16),
+                                  FilledButton(
+                                    onPressed: i == page
+                                        ? () => widget.onPick(i)
+                                        : null,
+                                    child: Text('${d.name}한테 볼래요'),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                  child: Row(
+                    children: [
+                      for (var i = 0; i < dogs.length; i++)
+                        AnimatedContainer(
+                          duration: const Duration(milliseconds: 250),
+                          margin: const EdgeInsets.only(right: 4),
+                          width: i == page ? 24 : 8,
+                          height: 2,
+                          color: i == page ? _ink : _rule,
+                        ),
+                      const SizedBox(width: 12),
+                      const Expanded(
+                        child: FlowText(
+                          '옆으로 넘겨서 다른 친구도 만나보세요',
+                          style: TextStyle(fontSize: 12, color: _inkSoft),
                         ),
                       ),
-                    Text('운세왔댕', style: _serif(40)),
-                    const SizedBox(height: 4),
-                    const FlowText(
-                      '오늘은 누구한테 사주를 볼까요?',
-                      style: TextStyle(fontSize: 16, color: _inkSoft),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-              Expanded(
-                child: PageView.builder(
-                  controller: pager,
-                  itemCount: dogs.length,
-                  onPageChanged: (p) {
-                    HapticFeedback.selectionClick();
-                    setState(() => page = p);
-                  },
-                  itemBuilder: (context, i) {
-                    final d = dogs[i];
-                    return AnimatedScale(
-                      scale: i == page ? 1 : 0.86,
-                      duration: const Duration(milliseconds: 300),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          DogTalk(
-                            dog: d,
-                            lines: [d.intro, ...d.taps],
-                            size: dogSize,
-                          ),
-                          const SizedBox(height: 8),
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.baseline,
-                            textBaseline: TextBaseline.alphabetic,
-                            children: [
-                              Text(d.name, style: _serif(28)),
-                              const SizedBox(width: 8),
-                              Expanded(child: FlowText(d.breed, style: _soft)),
-                              Text(
-                                '${i + 1} / ${dogs.length}',
-                                style: _serif(14, color: _inkSoft),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 16),
-                          FilledButton(
-                            onPressed: i == page
-                                ? () => widget.onPick(i)
-                                : null,
-                            child: Text('${d.name}한테 볼래요'),
-                          ),
-                        ],
-                      ),
-                    );
-                  },
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-                child: Row(
-                  children: [
-                    for (var i = 0; i < dogs.length; i++)
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 250),
-                        margin: const EdgeInsets.only(right: 4),
-                        width: i == page ? 24 : 8,
-                        height: 2,
-                        color: i == page ? _ink : _rule,
-                      ),
-                    const SizedBox(width: 12),
-                    const Expanded(
-                      child: FlowText(
-                        '옆으로 넘겨서 다른 친구도 만나보세요',
-                        style: TextStyle(fontSize: 12, color: _inkSoft),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -1092,99 +1131,110 @@ class _ProfilePageState extends State<ProfilePage> {
   };
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      leading: step == 0 && widget.onBack == null
-          ? null
-          : IconButton(
-              tooltip: '뒤로',
-              icon: const Icon(Icons.arrow_back_ios_new, size: 20),
-              onPressed: _back,
-            ),
-      title: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var i = 0; i < 5; i++)
-            Container(
-              margin: const EdgeInsets.symmetric(horizontal: 2),
-              width: i == step ? 16 : 6,
-              height: 2,
-              color: i <= step ? _ink : _rule,
-            ),
-        ],
+  Widget build(BuildContext context) => _FitText(
+    child: Scaffold(
+      appBar: AppBar(
+        leading: step == 0 && widget.onBack == null
+            ? null
+            : IconButton(
+                tooltip: '뒤로',
+                icon: const Icon(Icons.arrow_back_ios_new, size: 20),
+                onPressed: _back,
+              ),
+        title: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (var i = 0; i < 5; i++)
+              Container(
+                margin: const EdgeInsets.symmetric(horizontal: 2),
+                width: i == step ? 16 : 6,
+                height: 2,
+                color: i <= step ? _ink : _rule,
+              ),
+          ],
+        ),
       ),
-    ),
-    body: SafeArea(
-      child: Column(
-        children: [
-          Expanded(
-            child: LayoutBuilder(
-              builder: (context, box) {
-                // 강아지는 모든 단계에서 같은 자리·같은 크기.
-                // 이름 단계만 키보드가 올라오면 입력칸(말풍선까지 약 200)이 보이게 줄인다
-                final h = MediaQuery.sizeOf(context).height;
-                var size = (h * 0.22).clamp(130.0, 210.0), top = h * 0.03;
-                if (step == 0) {
-                  final room = box.maxHeight - 200;
-                  size = room.clamp(72.0, size);
-                  top = (room - size).clamp(0.0, top);
-                }
-                return CustomScrollView(
-                  slivers: [
-                    SliverPadding(
-                      padding: EdgeInsets.fromLTRB(24, top, 24, 0),
-                      sliver: SliverToBoxAdapter(
-                        child: DogTalk(
-                          key: ValueKey(step),
-                          dog: widget.dog,
-                          size: size,
-                          mood: step == 4
-                              ? 'happy'
-                              : step >= 2
-                              ? 'think'
-                              : null,
-                          lines: [
-                            widget.dog.say(_question),
-                            ...widget.dog.taps,
-                          ],
+      body: SafeArea(
+        child: Column(
+          children: [
+            Expanded(
+              child: LayoutBuilder(
+                builder: (context, box) {
+                  // 강아지는 모든 단계에서 같은 자리·같은 크기.
+                  // 이름 단계만 키보드가 올라오면 입력칸(말풍선까지 약 200)이 보이게 줄인다
+                  final h = MediaQuery.sizeOf(context).height;
+                  var size = (h * 0.22).clamp(130.0, 210.0), top = h * 0.03;
+                  if (step == 0) {
+                    final room = box.maxHeight - 200;
+                    size = room.clamp(72.0, size);
+                    top = (room - size).clamp(0.0, top);
+                  }
+                  return CustomScrollView(
+                    slivers: [
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(24, top, 24, 0),
+                        sliver: SliverToBoxAdapter(
+                          child: DogTalk(
+                            key: ValueKey(step),
+                            dog: widget.dog,
+                            size: size,
+                            mood: step == 4
+                                ? 'happy'
+                                : step >= 2
+                                ? 'think'
+                                : null,
+                            lines: [
+                              widget.dog.say(_question),
+                              ...widget.dog.taps,
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                    // 답하는 부분은 강아지와 아래 버튼 사이 가운데. 모자라면 스크롤
-                    SliverFillRemaining(
-                      hasScrollBody: false,
-                      child: Padding(
-                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: _answer(),
+                      // 답하는 부분은 강아지와 아래 버튼 사이 가운데. 모자라면 스크롤
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: _answer(),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-          if (step == 0 || step == 2 || step == 3)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
-              child: SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () {
-                    if (step == 3) timeKnown = true;
-                    _next();
-                  },
-                  child: const Text('다음'),
-                ),
+                    ],
+                  );
+                },
               ),
             ),
-        ],
+            if (step == 0 || step == 2 || step == 3)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+                child: SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () {
+                      if (step == 3) timeKnown = true;
+                      _next();
+                    },
+                    child: const Text('다음'),
+                  ),
+                ),
+              ),
+          ],
+        ),
       ),
     ),
   );
+}
+
+/// 온보딩: 한 화면에 다 들어와야 해서 폰 글자를 아무리 키워도 1.3배까지만 커진다.
+class _FitText extends StatelessWidget {
+  final Widget child;
+  const _FitText({required this.child});
+  @override
+  Widget build(BuildContext context) =>
+      MediaQuery.withClampedTextScaling(maxScaleFactor: 1.3, child: child);
 }
 
 /// 크게 누르는 선택 버튼
@@ -1223,6 +1273,8 @@ class FortunePage extends StatefulWidget {
   final VoidCallback onChangeDog, onEditProfile;
   final bool nightNote;
   final ValueChanged<bool> onNightNote;
+  final bool seen; // 오늘 결과를 이미 봤으면 고민하는 장면을 건너뛴다
+  final VoidCallback onSeen;
   const FortunePage({
     super.key,
     required this.dog,
@@ -1231,6 +1283,8 @@ class FortunePage extends StatefulWidget {
     required this.onEditProfile,
     required this.nightNote,
     required this.onNightNote,
+    required this.seen,
+    required this.onSeen,
   });
   @override
   State<FortunePage> createState() => _FortunePageState();
@@ -1238,8 +1292,10 @@ class FortunePage extends StatefulWidget {
 
 class _FortunePageState extends State<FortunePage> {
   int tab = 0;
+  final opened = {0}; // 한 번 연 탭은 버리지 않고 남겨 둔다(보던 자리 그대로)
   void pick(int i) {
     HapticFeedback.selectionClick();
+    opened.add(i);
     setState(() => tab = i);
   }
 
@@ -1273,18 +1329,37 @@ class _FortunePageState extends State<FortunePage> {
           ),
         ],
       ),
-      body: switch (tab) {
-        0 => _TodayTab(
-          dog: dog,
-          profile: profile,
-          saju: saju,
-          now: now,
-          nightNote: widget.nightNote,
-          onNightNote: widget.onNightNote,
-        ),
-        1 => _MoreTab(dog: dog, profile: profile, saju: saju, now: now),
-        _ => _SajuTab(dog: dog, profile: profile, saju: saju),
-      },
+      body: IndexedStack(
+        index: tab,
+        children: [
+          for (var i = 0; i < 3; i++)
+            if (!opened.contains(i))
+              const SizedBox()
+            else
+              TickerMode(
+                enabled: i == tab,
+                child: switch (i) {
+                  0 => _TodayTab(
+                    dog: dog,
+                    profile: profile,
+                    saju: saju,
+                    now: now,
+                    nightNote: widget.nightNote,
+                    onNightNote: widget.onNightNote,
+                    seen: widget.seen,
+                    onSeen: widget.onSeen,
+                  ),
+                  1 => _MoreTab(
+                    dog: dog,
+                    profile: profile,
+                    saju: saju,
+                    now: now,
+                  ),
+                  _ => _SajuTab(dog: dog, profile: profile, saju: saju),
+                },
+              ),
+        ],
+      ),
       bottomNavigationBar: DecoratedBox(
         decoration: const BoxDecoration(
           border: Border(top: BorderSide(color: _rule)),
@@ -1337,6 +1412,8 @@ class _TodayTab extends StatefulWidget {
   final DateTime now;
   final bool nightNote;
   final ValueChanged<bool> onNightNote;
+  final bool seen;
+  final VoidCallback onSeen;
   const _TodayTab({
     required this.dog,
     required this.profile,
@@ -1344,27 +1421,31 @@ class _TodayTab extends StatefulWidget {
     required this.now,
     required this.nightNote,
     required this.onNightNote,
+    required this.seen,
+    required this.onSeen,
   });
   @override
   State<_TodayTab> createState() => _TodayTabState();
 }
 
 class _TodayTabState extends State<_TodayTab> {
-  bool thinking = true;
-  late final Timer reveal = Timer(const Duration(milliseconds: 1600), () {
-    HapticFeedback.mediumImpact();
-    setState(() => thinking = false);
-  });
+  late bool thinking = !widget.seen;
+  Timer? reveal;
 
   @override
   void initState() {
     super.initState();
-    reveal;
+    if (!thinking) return;
+    reveal = Timer(const Duration(milliseconds: 1600), () {
+      HapticFeedback.mediumImpact();
+      widget.onSeen();
+      setState(() => thinking = false);
+    });
   }
 
   @override
   void dispose() {
-    reveal.cancel();
+    reveal?.cancel();
     super.dispose();
   }
 
@@ -2305,7 +2386,7 @@ class _CompatPageState extends State<_CompatPage> {
   }
 }
 
-/// 내 사주 탭
+/// 내 사주 탭: 결과(어떤 사람 · 많고 부족한 기운)를 크게, 근거(개수 · 여덟 글자)는 아래에 작게.
 class _SajuTab extends StatelessWidget {
   final Dog dog;
   final Profile profile;
@@ -2316,78 +2397,101 @@ class _SajuTab extends StatelessWidget {
     required this.saju,
   });
   @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.fromLTRB(24, 24, 24, 48),
-    children: [
-      LineStagger([
-        FitLine('${profile.name}의 사주팔자', style: _serif(28)),
-        const SizedBox(height: 4),
+  Widget build(BuildContext context) {
+    final (nature, trait) = dayMaster[saju.me];
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(24, 24, 24, 48),
+      children: [
+        LineStagger([
+          FlowText(
+            '${josa(profile.name, '은', '는')} ${ddi[saju.pillars[0]!.zhi]}띠,',
+            style: const TextStyle(fontSize: 16, color: _inkSoft),
+          ),
+          const SizedBox(height: 4),
+          FitLine('$nature 같은 사람', style: _serif(32)),
+        ]),
+        const SizedBox(height: 12),
         FlowText(
-          '${ddi[saju.pillars[0]!.zhi]}띠 · 일간 ${ganKo[saju.me]}${elemKo[ganElem(saju.me)]}',
-          style: _soft,
+          dog.say(trait),
+          style: const TextStyle(fontSize: 16, height: 1.6),
         ),
-      ]),
-      const SizedBox(height: 16),
-      Row(
-        children: [
-          for (final (i, label) in ['시주', '일주', '월주', '년주'].indexed) ...[
-            if (i > 0) const SizedBox(width: 8),
-            _PillarBox(label, saju.pillars[3 - i]),
-          ],
-        ],
-      ),
-      _Section('오행 분포', [
-        for (var e = 0; e < 5; e++)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 4),
+        _Section('내가 가진 기운', [
+          IntrinsicHeight(
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(
-                  width: 56,
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(
-                      elemKo[e],
-                      style: const TextStyle(fontSize: 14),
-                    ),
-                  ),
-                ),
-                Expanded(
-                  child: LinearProgressIndicator(
-                    value: saju.elemCount[e] / 8,
-                    minHeight: 6,
-                    color: _elemColors[e],
-                    backgroundColor: _rule,
-                    borderRadius: BorderRadius.circular(3),
-                  ),
-                ),
-                SizedBox(
-                  width: 28,
-                  child: Text(
-                    '${saju.elemCount[e]}',
-                    textAlign: TextAlign.end,
-                    style: _serif(14),
-                  ),
-                ),
+                _Power('많은 기운', saju.strongElem),
+                const SizedBox(width: 12),
+                _Power('부족한 기운', saju.weakElem),
               ],
             ),
           ),
-        const SizedBox(height: 8),
-        FlowText(
-          '많은 기운 ${elemKo[saju.strongElem]} · 부족한 기운 ${elemKo[saju.weakElem]}',
-          style: _soft,
-        ),
-      ]),
-      _Section('타고난 성격', [
-        FlowText(
-          dog.say(dayMasterText[saju.me]),
-          style: const TextStyle(fontSize: 16, height: 1.6),
-        ),
-      ]),
-      const _Footnote(),
-      const _PrivacyLink(),
-    ],
+          const SizedBox(height: 16),
+          Wrap(
+            spacing: 16,
+            runSpacing: 4,
+            children: [
+              for (var e = 0; e < 5; e++)
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      width: 8,
+                      height: 8,
+                      decoration: BoxDecoration(
+                        color: _elemColors[e],
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 4),
+                    Text('${elemKo[e][0]} ${saju.elemCount[e]}', style: _soft),
+                  ],
+                ),
+            ],
+          ),
+        ]),
+        _Section('사주 여덟 글자', [
+          const FlowText('태어난 때를 글자로 옮긴 거예요. 위 결과는 여기서 나왔어요.', style: _soft),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              for (final (i, label) in ['해', '달', '날', '시간'].indexed) ...[
+                if (i > 0) const SizedBox(width: 8),
+                _PillarBox(label, saju.pillars[i]),
+              ],
+            ],
+          ),
+        ]),
+        const _Footnote(),
+        const _PrivacyLink(),
+      ],
+    );
+  }
+}
+
+/// 많은·부족한 기운 한 칸. 쉬운 말(불)을 크게, 원래 이름(화)은 작게.
+class _Power extends StatelessWidget {
+  final String label;
+  final int elem;
+  const _Power(this.label, this.elem);
+  @override
+  Widget build(BuildContext context) => Expanded(
+    child: Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: _elemColors[elem].withValues(alpha: 0.18),
+        borderRadius: _corner,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          FitLine(label, style: const TextStyle(fontSize: 14, color: _ink)),
+          const SizedBox(height: 4),
+          FitLine(elemEasy[elem], style: _serif(40)),
+          Text(elemKo[elem], style: _soft),
+        ],
+      ),
+    ),
   );
 }
 
@@ -2564,17 +2668,16 @@ class _PillarBox extends StatelessWidget {
   final Pillar? p; // 태어난 시간을 모르면 null
   const _PillarBox(this.label, this.p);
 
-  // 읽는 법은 오행까지 붙여서("병화"): 칸 색이 무슨 뜻인지 알 수 있게
-  Widget _cell(String hanja, String ko, int? elem) => Container(
+  // 읽는 법 대신 쉬운 오행 이름을 적어 칸 색의 뜻을 알 수 있게
+  Widget _cell(String hanja, int? elem) => Container(
     width: double.infinity,
-    padding: const EdgeInsets.symmetric(vertical: 12),
+    padding: const EdgeInsets.symmetric(vertical: 8),
     color: elem == null ? null : _elemColors[elem].withValues(alpha: 0.18),
     child: Column(
       children: [
-        Text(hanja, style: _serif(32)),
-        const SizedBox(height: 4),
+        Text(hanja, style: _serif(20)),
         Text(
-          elem == null ? ko : '$ko${elemKo[elem][0]}',
+          elem == null ? '모름' : elemEasy[elem],
           style: const TextStyle(fontSize: 12, color: _inkSoft),
         ),
       ],
@@ -2596,15 +2699,11 @@ class _PillarBox extends StatelessWidget {
           ),
           child: Column(
             children: p == null
-                ? [
-                    _cell('?', '모름', null),
-                    const Divider(),
-                    _cell('?', '모름', null),
-                  ]
+                ? [_cell('?', null), const Divider(), _cell('?', null)]
                 : [
-                    _cell(ganHanja[p!.gan], ganKo[p!.gan], ganElem(p!.gan)),
+                    _cell(ganHanja[p!.gan], ganElem(p!.gan)),
                     const Divider(),
-                    _cell(zhiHanja[p!.zhi], zhiKo[p!.zhi], zhiElem(p!.zhi)),
+                    _cell(zhiHanja[p!.zhi], zhiElem(p!.zhi)),
                   ],
           ),
         ),
