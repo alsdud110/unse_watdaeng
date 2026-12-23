@@ -1495,11 +1495,7 @@ class _TodayTabState extends State<_TodayTab> {
                   caption:
                       '${now.month}월 ${now.day}일 · ${pf.pillar.ko}(${pf.pillar.hanja})일',
                   intro: dog.say(f.general),
-                  extraLucky: [
-                    ('색', f.color),
-                    ('숫자', '${f.number}'),
-                    ('방향', f.direction),
-                  ],
+                  extraLucky: [('숫자', '${f.number}'), ('방향', f.direction)],
                   weak: saju.weakElem,
                 ),
         ),
@@ -1552,14 +1548,14 @@ class _FortuneBody extends StatelessWidget {
   final String headline, caption;
   final String? intro;
   final List<(String, String)> extraLucky;
-  final int? weak;
+  final int weak;
   const _FortuneBody(
     this.pf, {
     required this.headline,
     required this.caption,
     this.intro,
     this.extraLucky = const [],
-    this.weak,
+    required this.weak,
   });
 
   @override
@@ -1593,40 +1589,19 @@ class _FortuneBody extends StatelessWidget {
       ],
       _Section('분야별 운세', [for (final a in pf.areas) _AreaRow(a)]),
       _Section('행운 챙기기', [
-        if (extraLucky.isNotEmpty) ...[
-          Row(children: [for (final (k, v) in extraLucky) _Lucky(k, v)]),
-          const SizedBox(height: 16),
-        ],
-        Row(
-          children: [
-            _Lucky('행운 음식', pf.lucky[0]),
-            _Lucky('행운 물건', pf.lucky[1]),
-          ],
+        _Power(
+          extraLucky.isEmpty ? '채울 기운' : '오늘 채울 기운',
+          weak,
+          '${luckyColor(weak)}이 행운을 불러요.',
         ),
         const SizedBox(height: 16),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(minWidth: 72),
-              child: Text(
-                '조심할 것 ',
-                softWrap: false,
-                style: _serif(14, color: _seal),
-              ),
-            ),
-            Expanded(
-              child: FlowText(
-                pf.caution,
-                style: const TextStyle(fontSize: 16, height: 1.5),
-              ),
-            ),
-          ],
-        ),
-        if (weak != null) ...[
-          const SizedBox(height: 12),
-          FlowText('부족한 ${elemKo[weak!]} 기운을 채워 주는 것들이에요', style: _soft),
-        ],
+        const Divider(),
+        for (final (k, v) in [
+          ('음식', pf.lucky[0]),
+          ('물건', pf.lucky[1]),
+          ...extraLucky,
+        ]) ...[_Lucky(k, v), const Divider()],
+        _Lucky('조심', pf.caution, color: _seal),
       ]),
       const _Footnote(),
     ],
@@ -1743,6 +1718,7 @@ class _MoreTab extends StatelessWidget {
     String? caption,
   }) => _PeriodPage(
     dog: dog,
+    weak: saju.weakElem,
     title: title,
     pf: pf,
     caption:
@@ -1896,7 +1872,9 @@ class _PeriodPage extends StatelessWidget {
   final Dog dog;
   final String title, caption;
   final PeriodFortune pf;
+  final int weak;
   const _PeriodPage({
+    required this.weak,
     required this.dog,
     required this.title,
     required this.pf,
@@ -1922,7 +1900,12 @@ class _PeriodPage extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 24),
-          _FortuneBody(pf, headline: '${pf.tenGod}의 기운', caption: caption),
+          _FortuneBody(
+            pf,
+            headline: '${pf.tenGod}의 기운',
+            caption: caption,
+            weak: weak,
+          ),
         ],
       ),
     );
@@ -1937,6 +1920,7 @@ Widget _dayPage(
   String? title,
 }) => _PeriodPage(
   dog: dog,
+  weak: Saju.of(profile).weakElem,
   title: title ?? '${d.month}월 ${d.day}일 운세',
   pf: dayFortune(Saju.of(profile), profile.male, d),
   caption:
@@ -2230,7 +2214,19 @@ class _CompatPageState extends State<_CompatPage> {
   final name = TextEditingController();
   bool male = true;
   DateTime date = DateTime(1995, 1, 1);
-  Compat? result;
+  Relation rel = Relation.lover;
+  Saju? other; // 결과를 보는 중이면 상대 사주
+
+  Compat? get _result => switch (other) {
+    null => null,
+    final o => compat(
+      widget.saju,
+      o,
+      rel,
+      male: widget.profile.male,
+      otherMale: male,
+    ),
+  };
 
   @override
   void dispose() {
@@ -2252,7 +2248,7 @@ class _CompatPageState extends State<_CompatPage> {
           card: (show) => _ShareCard(
             dog: dog,
             mood: moodFor(r.score) ?? 'happy',
-            caption: '궁합',
+            caption: '${rel.ko} 궁합',
             bubble: dog.say(
               '${names(show).$1} × ${names(show).$2}\n궁합은 ${r.score}점!',
             ),
@@ -2267,7 +2263,7 @@ class _CompatPageState extends State<_CompatPage> {
             ),
           ),
           text: (show) =>
-              '${josa(dog.name, '이', '가')} 봐준 ${names(show).$1} × ${names(show).$2} 궁합은 ${r.score}점! 우리 궁합도 궁금하면 강아지한테 물어봐.\n${storeFooter()}',
+              '${josa(dog.name, '이', '가')} 봐준 ${names(show).$1} × ${names(show).$2} ${rel.ko} 궁합은 ${r.score}점! 우리 궁합도 궁금하면 강아지한테 물어봐.\n${storeFooter()}',
         ),
       ),
     );
@@ -2275,16 +2271,26 @@ class _CompatPageState extends State<_CompatPage> {
 
   @override
   Widget build(BuildContext context) {
-    final r = result;
+    final r = _result;
+    final relation = SegmentedButton<Relation>(
+      showSelectedIcon: false,
+      expandedInsets: EdgeInsets.zero,
+      segments: [
+        for (final x in Relation.values)
+          ButtonSegment(value: x, label: FitLine(x.ko)),
+      ],
+      selected: {rel},
+      onSelectionChanged: (s) => setState(() => rel = s.first),
+    );
     return Scaffold(
       appBar: AppBar(title: const Text('궁합 보기')),
       body: ListView(
         padding: const EdgeInsets.fromLTRB(24, 8, 24, 48),
         children: [
           DogTalk(
-            key: ValueKey(r == null),
+            key: ValueKey(r == null ? null : rel),
             dog: widget.dog,
-            size: 150,
+            size: r == null ? 110 : 150,
             mood: r == null ? 'think' : moodFor(r.score),
             lines: r == null
                 ? [
@@ -2298,13 +2304,15 @@ class _CompatPageState extends State<_CompatPage> {
                     ...widget.dog.taps,
                   ],
           ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
+          relation,
+          SizedBox(height: r == null ? 8 : 24),
           if (r == null) ...[
             TextField(
               controller: name,
               decoration: const InputDecoration(labelText: '상대 이름(별명)'),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             SegmentedButton<bool>(
               showSelectedIcon: false,
               segments: const [
@@ -2333,33 +2341,37 @@ class _CompatPageState extends State<_CompatPage> {
                 FocusScope.of(context).unfocus();
                 HapticFeedback.mediumImpact();
                 setState(
-                  () => result = compat(
-                    widget.saju,
-                    Saju.of(Profile(_who, male, date, false)),
-                  ),
+                  () => other = Saju.of(Profile(_who, male, date, false)),
                 );
               },
               child: const Text('궁합 보기'),
             ),
           ] else ...[
             _SealRow(
-              seal: _Seal(r.score),
+              seal: _Seal(r.score, key: ValueKey(rel)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  FlowText('나와 $_who', style: _soft),
+                  FlowText('나와 $_who · ${rel.ko}', style: _soft),
                   const SizedBox(height: 4),
                   BlurInText(compatLabel(r.score), style: _serif(24)),
                 ],
               ),
             ),
             _Section('둘 사이 풀이', [
-              for (final l in r.lines)
+              for (final (what, text) in r.parts)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: FlowText(
-                    l,
-                    style: const TextStyle(fontSize: 16, height: 1.6),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FlowText(what, style: _soft),
+                      const SizedBox(height: 4),
+                      FlowText(
+                        text,
+                        style: const TextStyle(fontSize: 16, height: 1.6),
+                      ),
+                    ],
                   ),
                 ),
             ]),
@@ -2371,7 +2383,7 @@ class _CompatPageState extends State<_CompatPage> {
             ),
             const SizedBox(height: 12),
             OutlinedButton(
-              onPressed: () => setState(() => result = null),
+              onPressed: () => setState(() => other = null),
               style: OutlinedButton.styleFrom(
                 minimumSize: const Size.fromHeight(52),
                 foregroundColor: _ink,
@@ -2498,7 +2510,7 @@ class _Power extends StatelessWidget {
 /// 오늘 점수 도장. 결과가 공개될 때 위에서 쿵 찍힌다.
 class _Seal extends StatelessWidget {
   final int score;
-  const _Seal(this.score);
+  const _Seal(this.score, {super.key});
   String get word => score >= goodScore
       ? '大吉'
       : score > badScore
@@ -2595,20 +2607,20 @@ class _Section extends StatelessWidget {
 
 class _Lucky extends StatelessWidget {
   final String label, value;
-  const _Lucky(this.label, this.value);
+  final Color color;
+  const _Lucky(this.label, this.value, {this.color = _inkSoft});
   @override
-  Widget build(BuildContext context) => Expanded(
-    // 폭이 좁은 칸이라 글자는 1.3배까지만 키운다
-    child: MediaQuery.withClampedTextScaling(
-      maxScaleFactor: 1.3,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(label, style: const TextStyle(fontSize: 12, color: _inkSoft)),
-          const SizedBox(height: 4),
-          FlowText(value, style: _serif(20)),
-        ],
-      ),
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 12),
+    child: Row(
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(minWidth: 80),
+          child: Text(label, style: TextStyle(fontSize: 14, color: color)),
+        ),
+        const SizedBox(width: 8),
+        Expanded(child: FlowText(value, style: _serif(18))),
+      ],
     ),
   );
 }
