@@ -1345,66 +1345,65 @@ class _FortunePageState extends State<FortunePage> {
           ),
         ],
       ),
-      body: Column(
+      body: IndexedStack(
+        index: tab,
         children: [
-          const TopBanner(), // 세 탭이 같이 쓰는 배너
-          Expanded(
-            child: IndexedStack(
-              index: tab,
-              children: [
-                for (var i = 0; i < 3; i++)
-                  if (!opened.contains(i))
-                    const SizedBox()
-                  else
-                    TickerMode(
-                      enabled: i == tab,
-                      child: switch (i) {
-                        0 => _TodayTab(
-                          dog: dog,
-                          profile: profile,
-                          saju: saju,
-                          now: now,
-                          nightNote: widget.nightNote,
-                          onNightNote: widget.onNightNote,
-                          seen: widget.seen,
-                          onSeen: widget.onSeen,
-                        ),
-                        1 => _MoreTab(
-                          dog: dog,
-                          profile: profile,
-                          saju: saju,
-                          now: now,
-                        ),
-                        _ => _SajuTab(dog: dog, profile: profile, saju: saju),
-                      },
-                    ),
-              ],
-            ),
-          ),
+          for (var i = 0; i < 3; i++)
+            if (!opened.contains(i))
+              const SizedBox()
+            else
+              TickerMode(
+                enabled: i == tab,
+                child: switch (i) {
+                  0 => _TodayTab(
+                    dog: dog,
+                    profile: profile,
+                    saju: saju,
+                    now: now,
+                    nightNote: widget.nightNote,
+                    onNightNote: widget.onNightNote,
+                    seen: widget.seen,
+                    onSeen: widget.onSeen,
+                  ),
+                  1 => _MoreTab(
+                    dog: dog,
+                    profile: profile,
+                    saju: saju,
+                    now: now,
+                  ),
+                  _ => _SajuTab(dog: dog, profile: profile, saju: saju),
+                },
+              ),
         ],
       ),
       bottomNavigationBar: DecoratedBox(
         decoration: const BoxDecoration(
           border: Border(top: BorderSide(color: _rule)),
         ),
-        child: NavigationBar(
-          selectedIndex: tab,
-          onDestinationSelected: pick,
-          destinations: [
-            NavigationDestination(
-              icon: _tabIcon(0, Icons.wb_sunny_outlined),
-              selectedIcon: _tabIcon(0, Icons.wb_sunny_rounded),
-              label: '오늘',
-            ),
-            NavigationDestination(
-              icon: _tabIcon(1, Icons.grid_view_outlined),
-              selectedIcon: _tabIcon(1, Icons.grid_view_rounded),
-              label: '운세 모음',
-            ),
-            NavigationDestination(
-              icon: _tabIcon(2, Icons.person_outline_rounded),
-              selectedIcon: _tabIcon(2, Icons.person_rounded),
-              label: '내 사주',
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const BottomBanner(), // 세 탭이 같이 쓰는 배너, 늘 같은 자리
+            NavigationBar(
+              selectedIndex: tab,
+              onDestinationSelected: pick,
+              destinations: [
+                NavigationDestination(
+                  icon: _tabIcon(0, Icons.wb_sunny_outlined),
+                  selectedIcon: _tabIcon(0, Icons.wb_sunny_rounded),
+                  label: '오늘',
+                ),
+                NavigationDestination(
+                  icon: _tabIcon(1, Icons.grid_view_outlined),
+                  selectedIcon: _tabIcon(1, Icons.grid_view_rounded),
+                  label: '운세 모음',
+                ),
+                NavigationDestination(
+                  icon: _tabIcon(2, Icons.person_outline_rounded),
+                  selectedIcon: _tabIcon(2, Icons.person_rounded),
+                  label: '내 사주',
+                ),
+              ],
             ),
           ],
         ),

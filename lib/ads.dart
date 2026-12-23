@@ -22,23 +22,23 @@ String? bannerUnitId({bool test = _testAds}) => switch (defaultTargetPlatform) {
   _ => null,
 };
 
-/// 앱바 바로 아래의 표준 배너(320×50). 세 탭이 하나를 같이 쓴다.
+/// 탭바 바로 위에 고정된 표준 배너(320×50). 세 탭이 하나를 같이 쓴다.
 /// 불러오는 동안에도 자리를 잡아 두어 화면이 밀리지 않고(잘못 누름 방지), 못 불러오면 자리를 없앤다.
-class TopBanner extends StatefulWidget {
-  const TopBanner({super.key});
+class BottomBanner extends StatefulWidget {
+  const BottomBanner({super.key});
 
   /// 테스트와 스토어 스크린샷에서는 끈다
   static bool enabled = true;
 
   @override
-  State<TopBanner> createState() => _TopBannerState();
+  State<BottomBanner> createState() => _BottomBannerState();
 }
 
-class _TopBannerState extends State<TopBanner> {
+class _BottomBannerState extends State<BottomBanner> {
   static Future<InitializationStatus>? _init;
   BannerAd? _ad;
   bool _loaded = false;
-  late bool _failed = !TopBanner.enabled || bannerUnitId() == null;
+  late bool _failed = !BottomBanner.enabled || bannerUnitId() == null;
 
   @override
   void initState() {
@@ -86,12 +86,16 @@ class _TopBannerState extends State<TopBanner> {
   @override
   Widget build(BuildContext context) {
     if (_failed) return const SizedBox.shrink();
-    return SizedBox(
-      height: 50,
-      child: Center(
-        child: _loaded
-            ? SizedBox(width: 320, height: 50, child: AdWidget(ad: _ad!))
-            : null,
+    return Padding(
+      // 탭을 누르려다 광고를 누르지 않게 조금 띄운다
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      child: SizedBox(
+        height: 50,
+        child: Center(
+          child: _loaded
+              ? SizedBox(width: 320, height: 50, child: AdWidget(ad: _ad!))
+              : null,
+        ),
       ),
     );
   }
