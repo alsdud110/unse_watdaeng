@@ -31,6 +31,12 @@ android {
         versionName = flutter.versionName
     }
 
+    lint {
+        // AGP 9.3 의 lint 가 Java 17 에서 webview_flutter(광고 패키지가 씀)를 읽다가 죽는다(List.removeLast).
+        // Java 21 이상으로 빌드하게 되면 지운다.
+        checkReleaseBuilds = false
+    }
+
     buildTypes {
         release {
             // TODO: Add your own signing config for the release build.

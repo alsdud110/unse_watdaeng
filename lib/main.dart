@@ -13,6 +13,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'ads.dart';
 import 'birth_wheel.dart';
 import 'evening.dart';
 import 'line_break.dart';
@@ -1344,35 +1345,42 @@ class _FortunePageState extends State<FortunePage> {
           ),
         ],
       ),
-      body: IndexedStack(
-        index: tab,
+      body: Column(
         children: [
-          for (var i = 0; i < 3; i++)
-            if (!opened.contains(i))
-              const SizedBox()
-            else
-              TickerMode(
-                enabled: i == tab,
-                child: switch (i) {
-                  0 => _TodayTab(
-                    dog: dog,
-                    profile: profile,
-                    saju: saju,
-                    now: now,
-                    nightNote: widget.nightNote,
-                    onNightNote: widget.onNightNote,
-                    seen: widget.seen,
-                    onSeen: widget.onSeen,
-                  ),
-                  1 => _MoreTab(
-                    dog: dog,
-                    profile: profile,
-                    saju: saju,
-                    now: now,
-                  ),
-                  _ => _SajuTab(dog: dog, profile: profile, saju: saju),
-                },
-              ),
+          const TopBanner(), // 세 탭이 같이 쓰는 배너
+          Expanded(
+            child: IndexedStack(
+              index: tab,
+              children: [
+                for (var i = 0; i < 3; i++)
+                  if (!opened.contains(i))
+                    const SizedBox()
+                  else
+                    TickerMode(
+                      enabled: i == tab,
+                      child: switch (i) {
+                        0 => _TodayTab(
+                          dog: dog,
+                          profile: profile,
+                          saju: saju,
+                          now: now,
+                          nightNote: widget.nightNote,
+                          onNightNote: widget.onNightNote,
+                          seen: widget.seen,
+                          onSeen: widget.onSeen,
+                        ),
+                        1 => _MoreTab(
+                          dog: dog,
+                          profile: profile,
+                          saju: saju,
+                          now: now,
+                        ),
+                        _ => _SajuTab(dog: dog, profile: profile, saju: saju),
+                      },
+                    ),
+              ],
+            ),
+          ),
         ],
       ),
       bottomNavigationBar: DecoratedBox(
