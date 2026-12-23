@@ -1,0 +1,461 @@
+import 'package:lunar/lunar.dart';
+
+const ganHanja = '甲乙丙丁戊己庚辛壬癸';
+const zhiHanja = '子丑寅卯辰巳午未申酉戌亥';
+const ganKo = ['갑', '을', '병', '정', '무', '기', '경', '신', '임', '계'];
+const zhiKo = ['자', '축', '인', '묘', '진', '사', '오', '미', '신', '유', '술', '해'];
+const ddi = ['쥐', '소', '호랑이', '토끼', '용', '뱀', '말', '양', '원숭이', '닭', '개', '돼지'];
+
+/// 오행: 0 목, 1 화, 2 토, 3 금, 4 수
+const elemKo = ['목(木)', '화(火)', '토(土)', '금(金)', '수(水)'];
+const _zhiElem = [4, 2, 0, 0, 2, 1, 1, 2, 3, 3, 2, 4];
+
+int ganElem(int gan) => gan ~/ 2;
+int zhiElem(int zhi) => _zhiElem[zhi];
+
+class Pillar {
+  final int gan, zhi;
+  const Pillar(this.gan, this.zhi);
+  factory Pillar.parse(String hanja) =>
+      Pillar(ganHanja.indexOf(hanja[0]), zhiHanja.indexOf(hanja[1]));
+  String get ko => '${ganKo[gan]}${zhiKo[zhi]}';
+  String get hanja => '${ganHanja[gan]}${zhiHanja[zhi]}';
+}
+
+/// 일간(me) 기준으로 다른 천간이 어떤 십신인지. 0 비겁, 1 식상, 2 재성, 3 관성, 4 인성
+int tenGodGroup(int me, int other) => (ganElem(other) - ganElem(me) + 5) % 5;
+
+String tenGodName(int me, int other) {
+  const names = [['비견', '겁재'], ['식신', '상관'], ['편재', '정재'], ['편관', '정관'], ['편인', '정인']];
+  return names[tenGodGroup(me, other)][me % 2 == other % 2 ? 0 : 1];
+}
+
+class Profile {
+  final String name;
+  final bool male;
+  final DateTime birth; // 양력으로 변환된 출생 일시
+  final bool timeKnown;
+  Profile(this.name, this.male, this.birth, this.timeKnown);
+
+  Map<String, Object> toJson() =>
+      {'name': name, 'male': male, 'birth': birth.toIso8601String(), 'timeKnown': timeKnown};
+  static Profile fromJson(Map<String, dynamic> j) =>
+      Profile(j['name'], j['male'], DateTime.parse(j['birth']), j['timeKnown']);
+}
+
+/// 음력 날짜를 양력으로. 없는 날짜면 null.
+DateTime? lunarToSolar(int y, int m, int d, bool leap) {
+  try {
+    final s = Lunar.fromYmd(y, leap ? -m : m, d).getSolar();
+    return DateTime(s.getYear(), s.getMonth(), s.getDay());
+  } catch (_) {
+    return null;
+  }
+}
+
+class Saju {
+  final List<Pillar?> pillars; // 년, 월, 일, 시(모르면 null)
+  Saju(this.pillars);
+
+  factory Saju.of(Profile p) {
+    // shortcut: 서울 경도 기준 30분 보정만 함(출생지·서머타임 보정 없음). 정밀도 요구 시 출생지 입력 추가.
+    final t = p.timeKnown ? p.birth.subtract(const Duration(minutes: 30)) : p.birth.copyWith(hour: 12);
+    final e = Solar.fromYmdHms(t.year, t.month, t.day, t.hour, t.minute, 0).getLunar().getEightChar();
+    return Saju([
+      Pillar.parse(e.getYear()),
+      Pillar.parse(e.getMonth()),
+      Pillar.parse(e.getDay()),
+      p.timeKnown ? Pillar.parse(e.getTime()) : null,
+    ]);
+  }
+
+  Pillar get day => pillars[2]!;
+  int get me => day.gan;
+
+  List<int> get elemCount {
+    final c = List.filled(5, 0);
+    for (final p in pillars.whereType<Pillar>()) {
+      c[ganElem(p.gan)]++;
+      c[zhiElem(p.zhi)]++;
+    }
+    return c;
+  }
+
+  /// 가장 부족한 오행 = 채워주면 좋은 기운
+  int get weakElem {
+    final c = elemCount;
+    return c.indexOf(c.reduce((a, b) => a < b ? a : b));
+  }
+
+  /// 가장 많은 오행 = 넘치는 기운
+  int get strongElem {
+    final c = elemCount;
+    return c.indexOf(c.reduce((a, b) => a > b ? a : b));
+  }
+}
+
+Pillar todayPillar(DateTime now) =>
+    Pillar.parse(Solar.fromYmd(now.year, now.month, now.day).getLunar().getDayInGanZhiExact());
+
+class Fortune {
+  final int score;
+  final String tenGod, general, money, love, advice;
+  final String color, direction;
+  final int number;
+  final bool clash, harmony;
+  Fortune(this.score, this.tenGod, this.general, this.money, this.love, this.advice, this.color,
+      this.direction, this.number, this.clash, this.harmony);
+}
+
+const _harmony = {0: 1, 1: 0, 2: 11, 11: 2, 3: 10, 10: 3, 4: 9, 9: 4, 5: 8, 8: 5, 6: 7, 7: 6};
+
+/// [male] 을 넘기면 score 가 dayScore 와 같아진다(애정운이 성별에 따라 달라서).
+Fortune todayFortune(Saju s, DateTime now, [bool male = false]) {
+  final t = todayPillar(now);
+  final g = tenGodGroup(s.me, t.gan);
+  final clash = (t.zhi - s.day.zhi).abs() == 6;
+  final harmony = _harmony[s.day.zhi] == t.zhi;
+  final seed = now.year * 372 + now.month * 31 + now.day + s.me * 7 + s.day.zhi;
+  final score = dayScore(s, male, now);
+  final w = s.weakElem;
+  return Fortune(
+    score,
+    tenGodName(s.me, t.gan),
+    _general[g][seed % 2],
+    _money[g],
+    _love[g],
+    clash ? '오늘은 일지와 일진이 부딪히는 날이에요. 이동·계약은 한 번 더 확인하고, 말은 천천히 해요.'
+        : harmony ? '오늘은 일지와 일진이 손잡는 날이에요. 미뤄둔 연락이나 부탁을 꺼내기 좋아요.'
+        : _advice[g],
+    _color[w],
+    _direction[w],
+    _numbers[w][seed % 2],
+    clash,
+    harmony,
+  );
+}
+
+const _color = ['초록색', '빨간색', '노란색', '흰색', '남색'];
+const _direction = ['동쪽', '남쪽', '가운데', '서쪽', '북쪽'];
+const _numbers = [[3, 8], [2, 7], [5, 10], [4, 9], [1, 6]];
+
+const _general = [
+  ['나와 닮은 기운이 들어오는 날이에요. 친구·동료와 힘을 합치면 일이 술술 풀려요.', '자신감이 차오르는 날이에요. 다만 고집이 세지기 쉬우니 한 발 양보해 봐요.'],
+  ['표현력이 빛나는 날이에요. 말·글·아이디어가 평소보다 잘 통해요.', '재능을 보여줄 기회가 오는 날이에요. 하고 싶던 걸 슬쩍 시작해 봐요.'],
+  ['실속이 생기는 날이에요. 작은 수입이나 득템 소식이 있을 수 있어요.', '움직인 만큼 얻는 날이에요. 미뤄둔 일을 처리하면 보상이 따라와요.'],
+  ['책임감이 커지는 날이에요. 규칙을 지키면 인정받지만 조금 피곤할 수 있어요.', '윗사람의 눈길이 닿는 날이에요. 약속 시간과 마감을 꼭 챙겨요.'],
+  ['도움의 손길이 들어오는 날이에요. 배우고 읽고 쉬는 일에 운이 따라요.', '마음이 차분해지는 날이에요. 계획을 세우고 공부하기 딱 좋아요.'],
+];
+const _money = [
+  '같이 쓰는 돈이 나가기 쉬워요. 더치페이가 마음 편해요.',
+  '재능이 돈이 되는 흐름이에요. 부업·판매에 작은 기회가 있어요.',
+  '재물운이 좋아요. 다만 충동구매는 장바구니에 하루 묵혀요.',
+  '고정 지출을 점검하기 좋은 날이에요. 큰 결제는 내일로.',
+  '돈보다 정보가 들어오는 날이에요. 좋은 정보가 나중에 돈이 돼요.',
+];
+const _love = [
+  '친구 같은 편안함이 매력이 되는 날이에요.',
+  '표현할수록 사랑받는 날! 먼저 연락해 봐요.',
+  '설레는 만남이나 데이트 운이 좋아요.',
+  '진지한 대화가 관계를 단단하게 해줘요.',
+  '조용히 챙겨주는 사람이 곁에 있어요. 고맙다고 말해요.',
+];
+const _advice = [
+  '혼자 다 하려 하지 말고 함께해요.',
+  '떠오른 아이디어는 바로 메모해 둬요.',
+  '지갑은 열되 영수증은 챙겨요.',
+  '무리한 약속은 정중히 거절해도 괜찮아요.',
+  '일찍 자면 내일 운까지 좋아져요.',
+];
+
+/// 일간별 성격
+const dayMasterText = [
+  '큰 나무(갑목) — 곧고 듬직한 리더 타입. 한번 정하면 쭉 밀고 나가요.',
+  '꽃과 덩굴(을목) — 부드럽지만 끈질긴 적응력 만렙. 사람 사이를 잘 엮어요.',
+  '태양(병화) — 밝고 시원시원, 어디서든 분위기 메이커예요.',
+  '촛불(정화) — 따뜻하고 섬세해요. 한 사람을 오래 비춰주는 다정함이 있어요.',
+  '큰 산(무토) — 믿음직하고 묵직해요. 주변이 기대고 싶어 하는 사람.',
+  '논밭(기토) — 실속 있고 꼼꼼해요. 무엇이든 키워내는 살림꾼.',
+  '바위와 쇠(경금) — 의리 있고 결단력이 강해요. 아닌 건 아니라고 말해요.',
+  '보석(신금) — 깔끔하고 감각적이에요. 디테일과 자존심이 반짝여요.',
+  '바다(임수) — 생각이 넓고 자유로워요. 아이디어가 끝없이 흘러요.',
+  '이슬비(계수) — 조용하지만 깊어요. 눈치와 직감이 뛰어나요.',
+];
+
+// ───────────── 분야별·기간별 운세 ─────────────
+
+/// 절기 기준 월주(월운)
+Pillar monthPillar(DateTime d) =>
+    Pillar.parse(Solar.fromYmd(d.year, d.month, d.day).getLunar().getEightChar().getMonth());
+
+/// 입춘 기준 년주(세운). 6월 1일이면 확실히 입춘 뒤.
+Pillar yearPillar(int year) =>
+    Pillar.parse(Solar.fromYmd(year, 6, 1).getLunar().getEightChar().getYear());
+
+enum Area {
+  money('재물'),
+  love('애정'),
+  work('직장·학업'),
+  health('건강'),
+  people('대인관계');
+
+  const Area(this.ko);
+  final String ko;
+}
+
+class AreaFortune {
+  final Area area;
+  final int score;
+  final String summary, text;
+  AreaFortune(this.area, this.score, this.summary, this.text);
+}
+
+class PeriodFortune {
+  final String periodLabel;
+  final Pillar pillar;
+  final String tenGod;
+  final int total;
+  final List<AreaFortune> areas; // Area.values 순서
+  final List<String> lucky; // [음식, 물건]
+  final String caution;
+  final bool clash, harmony;
+  PeriodFortune(this.periodLabel, this.pillar, this.tenGod, this.total, this.areas, this.lucky,
+      this.caution, this.clash, this.harmony);
+  AreaFortune operator [](Area a) => areas[a.index];
+}
+
+/// 오행별 몸 부위(건강 팁용)
+const elemOrgan = ['간·눈', '심장·혈액순환', '위장·소화', '폐·피부', '신장·방광'];
+
+/// 도화 지지: 삼합 그룹(지지 % 4)별 子卯午酉
+int peachOf(int zhi) => const [9, 6, 3, 0][zhi % 4];
+
+bool isClash(int a, int b) => (a - b).abs() == 6;
+bool isHarmony(int a, int b) => _harmony[a] == b;
+
+/// 분야별 천간 십신 기본점 [비겁, 식상, 재성, 관성, 인성]
+const areaBase = {
+  Area.money: [55, 74, 84, 64, 62],
+  Area.work: [62, 60, 70, 84, 80],
+  Area.health: [70, 70, 70, 64, 75], // 관성 피로 -6, 인성 회복 +5
+  Area.people: [84, 76, 66, 66, 70],
+};
+const loveBaseFemale = [60, 52, 66, 86, 66];
+const loveBaseMale = [52, 70, 86, 62, 64];
+
+List<int> _core(Area a, bool male) => switch (a) {
+      Area.money => [2],
+      Area.love => [male ? 2 : 3],
+      Area.work => [3, 4],
+      Area.health => [4],
+      Area.people => [0],
+    };
+
+int _mix(int x) {
+  x = (x ^ (x >> 7)) * 0x2545F491 & 0x7fffffff;
+  return (x ^ (x >> 11)) & 0x7fffffff;
+}
+
+/// 기간 기둥 [p] 하나에 대한 운세. [seed] 는 날짜·기간 종류로 만든 값(같으면 같은 결과).
+PeriodFortune fortuneFor(Saju s, bool male, Pillar p, String label, int seed) {
+  final g = tenGodGroup(s.me, p.gan);
+  final gz = (zhiElem(p.zhi) - ganElem(s.me) + 5) % 5;
+  final clash = isClash(s.day.zhi, p.zhi);
+  final harmony = isHarmony(s.day.zhi, p.zhi);
+  final weak = s.weakElem, strong = s.strongElem;
+  final peach = peachOf(s.pillars[0]!.zhi) == p.zhi || peachOf(s.day.zhi) == p.zhi;
+  final key = seed * 131 + s.me * 13 + s.day.zhi;
+
+  final areas = [
+    for (final a in Area.values)
+      () {
+        var v = a == Area.love ? (male ? loveBaseMale : loveBaseFemale)[g] : areaBase[a]![g];
+        if (_core(a, male).contains(gz)) v += 5;
+        if (a == Area.love && peach) v += 12;
+        if (a == Area.health) {
+          if (ganElem(p.gan) == weak) v += 10;
+          if (ganElem(p.gan) == strong) v -= 8;
+        }
+        v += (harmony ? 10 : 0) - (clash ? 12 : 0) + _mix(key * 7 + a.index) % 11 - 5;
+        final score = v.clamp(30, 99);
+        final tier = score >= 75 ? 0 : score >= 55 ? 1 : 2;
+        var text = switch (a) {
+          Area.money => _moneyText[g],
+          Area.love => (male ? _loveMale : _loveFemale)[g],
+          Area.work => _workText[g],
+          Area.health => '${_healthText[g]} 부족한 기운 쪽인 ${elemOrgan[weak]} 건강을 챙겨 주세요.',
+          Area.people => _peopleText[g],
+        };
+        if (a == Area.love && peach) text += ' 도화 기운이 들어와 매력이 돋보여요.';
+        // 문구는 십신으로 고르고 점수엔 합·충이 더해져서, 둘이 어긋나면 이유를 덧붙인다
+        final base = a == Area.love ? (male ? loveBaseMale : loveBaseFemale)[g] : areaBase[a]![g];
+        final tone = base >= 75 ? 0 : base >= 55 ? 1 : 2;
+        if (tier > tone) {
+          text += clash ? ' 다만 내 일지와 부딪히는 기운이라 기대보다 더디게 풀릴 수 있어요.' : ' 다만 기운이 조금 약해서 욕심은 덜어 두는 게 좋아요.';
+        } else if (tier < tone && harmony) {
+          text += ' 내 일지와 손잡는 기운이라 생각보다 수월하게 풀려요.';
+        }
+        return AreaFortune(a, score, _summary[a.index][tier], text);
+      }()
+  ];
+  final sc = [for (final a in areas) a.score];
+  final total = (0.22 * (sc[0] + sc[1] + sc[2]) + 0.17 * (sc[3] + sc[4])).round();
+  final r = _mix(key);
+  return PeriodFortune(
+    label,
+    p,
+    tenGodName(s.me, p.gan),
+    total,
+    areas,
+    [_luckyFood[weak][r % 4], _luckyItem[weak][(r ~/ 4) % 3]],
+    _caution[strong][(r ~/ 12) % 3],
+    clash,
+    harmony,
+  );
+}
+
+PeriodFortune dayFortune(Saju s, bool male, DateTime d) => fortuneFor(
+    s, male, todayPillar(d), '${d.month}월 ${d.day}일', (d.year * 372 + d.month * 31 + d.day) * 3);
+
+PeriodFortune monthFortune(Saju s, bool male, DateTime d) =>
+    fortuneFor(s, male, monthPillar(d), '${d.year}년 ${d.month}월', (d.year * 12 + d.month) * 3 + 1);
+
+PeriodFortune yearFortune(Saju s, bool male, int year) =>
+    fortuneFor(s, male, yearPillar(year), '$year년', year * 3 + 2);
+
+/// 달력용 하루 총운 = dayFortune(...).total
+int dayScore(Saju s, bool male, DateTime d) => dayFortune(s, male, d).total;
+
+/// [높음, 보통, 낮음] 한 줄 요약, Area 순서
+const _summary = [
+  ['돈이 들어오는 길이 환하게 열려 있어요.', '들어오는 만큼 나가는 무난한 흐름이에요.', '지갑을 꼭 닫아 두는 게 좋아요.'],
+  ['마음이 통하는 설렘이 가득해요.', '잔잔하고 편안한 사이가 이어져요.', '서운함은 말로 풀어야 하는 때예요.'],
+  ['노력이 눈에 띄고 인정받아요.', '맡은 일을 차근차근 해내면 충분해요.', '실수 체크를 한 번 더 해요.'],
+  ['몸도 마음도 가볍고 활기차요.', '크게 무리하지 않으면 괜찮아요.', '푹 쉬는 게 최고의 처방이에요.'],
+  ['좋은 사람이 곁으로 모여요.', '평소처럼 지내면 무난해요.', '말 한마디를 조심하면 지나가요.'],
+];
+
+const _moneyText = [
+  '친구·동료와 함께 쓰는 돈이 늘기 쉬워요. 돈 거래나 보증은 피하고 더치페이가 마음 편해요.',
+  '재능과 아이디어가 돈으로 이어지는 흐름이에요. 부업이나 중고 판매에 작은 기회가 있어요.',
+  '재물운이 반짝이는 때예요. 다만 충동구매는 장바구니에 하루 묵혀 두세요.',
+  '고정 지출과 세금을 점검하기 좋아요. 큰 결제는 한 번 더 따져 봐요.',
+  '돈보다 정보와 문서가 먼저 들어와요. 계약서와 공부가 나중에 돈이 돼요.',
+];
+const _loveFemale = [
+  '친구 같은 편안함이 매력이 돼요. 경쟁자가 보이면 조급해하지 말고 내 페이스대로 가요.',
+  '하고 싶은 말이 많아지는 때예요. 상대를 바꾸려 하기보다 칭찬을 먼저 건네 봐요.',
+  '데이트 비용이나 선물처럼 챙길 일이 늘어요. 작은 정성이 마음을 움직여요.',
+  '연인의 별이 빛나는 때예요. 새로운 인연도, 지금 사이도 한층 가까워져요.',
+  '조용히 챙겨 주는 사람이 곁에 있어요. 고맙다는 말 한마디가 관계를 키워요.',
+];
+const _loveMale = [
+  '친구들과 어울리느라 연인에게 소홀해지기 쉬워요. 연락 한 통을 먼저 챙겨요.',
+  '표현할수록 사랑받는 때예요. 재치 있는 말과 마음을 담은 메시지가 잘 통해요.',
+  '연인의 별이 빛나는 때예요. 설레는 만남이나 데이트 운이 좋아요.',
+  '책임감 있는 모습이 매력이 돼요. 진지한 대화가 관계를 단단하게 해 줘요.',
+  '보살핌을 받는 흐름이에요. 받은 만큼 표현하면 사이가 더 따뜻해져요.',
+];
+const _workText = [
+  '동료와 손발이 잘 맞아요. 다만 공을 나눌 때는 서운하지 않게 분명히 해요.',
+  '아이디어는 넘치지만 윗사람과 부딪히기 쉬워요. 의견은 부드럽게 꺼내요.',
+  '성과가 결과물로 보이는 때예요. 일정 관리를 잘하면 보상이 따라와요.',
+  '평가와 승진, 시험에서 인정받는 기운이에요. 마감과 규칙을 꼭 지켜요.',
+  '공부와 자격증, 문서 일에 운이 따라요. 배운 게 쏙쏙 머리에 들어와요.',
+];
+const _healthText = [
+  '기운이 넘쳐서 무리하기 쉬워요. 운동은 즐겁게, 적당히 해요.',
+  '활동량이 많아 에너지가 빨리 닳아요. 틈틈이 물을 마셔요.',
+  '바쁘게 움직이다 끼니를 놓치기 쉬워요. 식사 시간을 지켜요.',
+  '긴장과 피로가 쌓이기 쉬워요. 스트레칭과 이른 잠이 도움이 돼요.',
+  '몸이 회복되는 흐름이에요. 푹 자고 따뜻한 차 한 잔으로 쉬어 가요.',
+];
+const _peopleText = [
+  '친구와 동료가 든든한 힘이 돼요. 함께하면 일이 술술 풀려요.',
+  '말재주가 빛나서 어디서든 분위기 메이커가 돼요. 농담의 선만 지켜요.',
+  '실속 있는 만남이 늘어요. 다만 계산적으로 보이지 않게 마음을 먼저 써요.',
+  '윗사람과의 관계가 중요한 때예요. 예의를 지키면 든든한 지원군이 생겨요.',
+  '도와주는 어른이나 선배가 나타나요. 고민을 털어놓으면 길이 보여요.',
+];
+
+const _luckyFood = [
+  ['샐러드', '녹차', '시금치나물', '청포도'],
+  ['토마토', '딸기', '떡볶이', '따뜻한 커피'],
+  ['고구마', '단호박죽', '꿀떡', '된장찌개'],
+  ['배', '우유', '두부', '흰쌀밥'],
+  ['미역국', '블루베리', '검은콩', '따뜻한 보리차'],
+];
+const _luckyItem = [
+  ['초록 화분', '나무 연필', '식물 무늬 손수건'],
+  ['빨간 소품', '향초', '선글라스'],
+  ['노란 손수건', '도자기 컵', '다이어리'],
+  ['은반지', '흰 셔츠', '금속 키링'],
+  ['텀블러', '남색 양말', '유리컵'],
+];
+const _caution = [
+  ['무리한 고집', '성급한 새 시작', '남 일에 참견하기'],
+  ['욱하는 말', '카페인 과다', '밤늦은 SNS'],
+  ['과식', '할 일 미루기', '걱정 쌓아 두기'],
+  ['날 선 말투', '지나친 완벽주의', '날카로운 물건'],
+  ['늦잠', '생각만 많이 하기', '차가운 음식 과식'],
+];
+
+// ───────────── 궁합 ─────────────
+
+class Compat {
+  final int score;
+  final List<String> lines;
+  Compat(this.score, this.lines);
+}
+
+Compat compat(Saju me, Saju other) {
+  var v = 60;
+  final lines = <String>[];
+  final a = me.me, b = other.me;
+  if ((a - b).abs() == 5) {
+    v += 18;
+    lines.add('일간이 천간합(${ganKo[a]}${ganKo[b]}합)이라 서로에게 자연스럽게 끌려요.');
+  } else {
+    final d = (ganElem(b) - ganElem(a) + 5) % 5;
+    if (d == 0) {
+      v += 6;
+      lines.add('같은 ${elemKo[ganElem(a)]} 기운이라 말하지 않아도 잘 통해요.');
+    } else if (d == 1 || d == 4) {
+      v += 10;
+      lines.add('${elemKo[ganElem(a)]}·${elemKo[ganElem(b)]} 기운이 서로 살려 주는 상생 관계예요.');
+    } else {
+      v -= 8;
+      lines.add('${elemKo[ganElem(a)]}·${elemKo[ganElem(b)]} 기운이 부딪히는 상극이라 양보가 필요해요.');
+    }
+  }
+  final x = me.day.zhi, y = other.day.zhi;
+  if (isHarmony(x, y)) {
+    v += 12;
+    lines.add('일지가 육합이라 함께 지낼수록 편안해지는 사이예요.');
+  } else if (isClash(x, y)) {
+    v -= 12;
+    lines.add('일지가 충이라 생활 리듬이 달라요. 서로의 방식을 인정해 줘요.');
+  } else {
+    lines.add('일상 궁합은 무난해요. 작은 습관을 맞춰 가면 좋아요.');
+  }
+  final p = me.pillars[0]!.zhi, q = other.pillars[0]!.zhi;
+  if (p != q && p % 4 == q % 4) {
+    v += 8;
+    lines.add('${ddi[p]}띠와 ${ddi[q]}띠는 삼합이라 한 팀처럼 잘 맞아요.');
+  } else if (isClash(p, q)) {
+    v -= 8;
+    lines.add('${ddi[p]}띠와 ${ddi[q]}띠는 충이라 의견이 갈릴 때 잠깐 쉬어 가요.');
+  } else {
+    lines.add('${ddi[p]}띠와 ${ddi[q]}띠는 무난하게 어울려요.');
+  }
+  // 상대가 내 부족한 오행을 2개 이상 가지면 채워준다고 본다. 한쪽 +4, 서로면 +8.
+  final give = other.elemCount[me.weakElem] >= 2, take = me.elemCount[other.weakElem] >= 2;
+  if (give) v += 4;
+  if (take) v += 4;
+  if (give && take) {
+    lines.add('서로 부족한 기운을 채워 주는 찰떡 조합이에요.');
+  } else if (give || take) {
+    lines.add('한쪽이 상대의 부족한 기운을 채워 줘요. 받은 만큼 표현해요.');
+  }
+  return Compat(v.clamp(30, 99), lines);
+}

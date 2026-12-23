@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 스플래시: 크림색 배경 + 가운데 감자 + 앱 이름 -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><shape><solid android:color="#FBF5EA" /></shape></item>
+    <item>
+        <bitmap
+            android:gravity="center"
+            android:src="@drawable/splash_dog" />
+    </item>
+</layer-list>
