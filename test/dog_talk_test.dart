@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unse_watdaeng/main.dart';
+import 'package:unse_watdaeng/saju.dart';
 
 void main() {
   // 눌러 본 적 없는 상태가 필요해서 맨 먼저 돈다
@@ -45,5 +48,13 @@ void main() {
     expect(moodFor(77), isNull);
     expect(moodFor(63), isNull);
     expect(moodFor(62), 'sad');
+  });
+
+  test('다섯 마리 모두 분야별 그림과 한복 그림이 있다', () {
+    for (final d in dogs) {
+      for (final pose in [...Area.values.map((a) => a.name), 'hanbok']) {
+        expect(File('assets/dogs/${d.image}_$pose.webp').existsSync(), isTrue, reason: '${d.image}_$pose');
+      }
+    }
   });
 }
