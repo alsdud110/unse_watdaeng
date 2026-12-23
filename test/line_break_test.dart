@@ -20,7 +20,9 @@ Future<void> _loadFonts() async {
     ('HanjaSerif', 'HanjaSerif-Bold'),
   ]) {
     final bytes = File('assets/fonts/$file.ttf').readAsBytesSync();
-    await (FontLoader(family)..addFont(Future.value(ByteData.sublistView(bytes)))).load();
+    await (FontLoader(
+      family,
+    )..addFont(Future.value(ByteData.sublistView(bytes)))).load();
   }
 }
 
@@ -48,7 +50,9 @@ Set<String> _badBreaks(WidgetTester t) {
         if (end <= at || end >= text.length) break;
         final (a, b) = (text[end - 1], text[end]);
         if (a.trim().isNotEmpty && b.trim().isNotEmpty) {
-          bad.add('${_show(text.substring(0, end))}⏎${_show(text.substring(end))}');
+          bad.add(
+            '${_show(text.substring(0, end))}⏎${_show(text.substring(end))}',
+          );
         }
         at = text[end] == '\n' ? end + 1 : end;
       }
@@ -92,15 +96,19 @@ void main() {
         }
 
         // 강아지 고르기·정보 입력은 실제 폰 높이로
-        // 온보딩은 아직 2배에서 넘친다(배치를 바꾸지 않기로 해서 1.3배까지만 본다)
-        t.view.physicalSize = Size(width, 740);
-        if (scale < 2) {
+        t.view.physicalSize = Size(width, width == 360 ? 640 : 740); // 360×640 은 세로로 짧은 폰
         for (var dog = 0; dog < dogs.length; dog++) {
           SharedPreferences.setMockInitialValues({});
-          await t.pumpWidget(MaterialApp(
-            theme: ThemeData(fontFamily: 'GowunDodum'),
-            home: DogSelectPage(key: ValueKey(dog), initial: dog, onPick: (_) {}),
-          ));
+          await t.pumpWidget(
+            MaterialApp(
+              theme: ThemeData(fontFamily: 'GowunDodum'),
+              home: DogSelectPage(
+                key: ValueKey(dog),
+                initial: dog,
+                onPick: (_) {},
+              ),
+            ),
+          );
           await check('강아지 고르기 ${dogs[dog].name}');
         }
         await t.pumpWidget(const SizedBox());
@@ -109,11 +117,15 @@ void main() {
         await tap(find.text('콩이한테 볼래요'));
         await check('이름');
         await t.enterText(find.byType(TextField), '운세보는사람');
-        for (final (screen, button) in [('성별', '다음'), ('생일', '여자'), ('시간', '다음'), ('확인', '다음')]) {
+        for (final (screen, button) in [
+          ('성별', '다음'),
+          ('생일', '여자'),
+          ('시간', '다음'),
+          ('확인', '다음'),
+        ]) {
           await t.ensureVisible(find.text(button));
           await tap(find.text(button));
           await check(screen);
-        }
         }
 
         // 나머지는 한 번에 다 그려지도록 긴 화면으로
@@ -147,7 +159,16 @@ void main() {
 
           await tap(find.text('운세 모음'));
           await check('운세 모음');
-          for (final m in ['이번 달 운세', '${DateTime.now().year}년 운세', '재물운', '애정운', '직장·학업운', '건강운', '대인관계운', '좋은 날 달력']) {
+          for (final m in [
+            '이번 달 운세',
+            '${DateTime.now().year}년 운세',
+            '재물운',
+            '애정운',
+            '직장·학업운',
+            '건강운',
+            '대인관계운',
+            '좋은 날 달력',
+          ]) {
             await tap(find.text(m));
             await check(m);
             await tap(find.byType(LivelyDog));
@@ -156,7 +177,10 @@ void main() {
           }
           await tap(find.text('궁합 보기'));
           await check('궁합 입력');
-          await t.enterText(find.byType(TextField), scale < 2 ? '궁합보는사람' : '궁합이는');
+          await t.enterText(
+            find.byType(TextField),
+            scale < 2 ? '궁합보는사람' : '궁합이는',
+          );
           await tap(find.widgetWithText(FilledButton, '궁합 보기'));
           await check('궁합 결과');
           await tap(find.text('궁합 카드 보내기'));
@@ -166,7 +190,11 @@ void main() {
           await tap(find.text('내 사주'));
           await check('내 사주');
         }
-        expect(problems, isEmpty, reason: '${problems.length}곳\n${problems.join('\n')}');
+        expect(
+          problems,
+          isEmpty,
+          reason: '${problems.length}곳\n${problems.join('\n')}',
+        );
       });
     }
   }

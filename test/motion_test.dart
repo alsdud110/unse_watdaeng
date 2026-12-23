@@ -45,7 +45,7 @@ void main() {
     expect(t.widgetList<Opacity>(find.byType(Opacity)).map((o) => o.opacity).toSet(), {1.0});
   });
 
-  testWidgets('사주 기둥 넷은 폭과 높이가 같다(태어난 시간을 몰라도)', (t) async {
+  testWidgets('사주 기둥 넷은 폭과 높이가 같다(태어난 시간을 몰라도), 끝까지 밀어도 화면이 늘어나지 않는다', (t) async {
     t.view.physicalSize = const Size(411, 891);
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -60,12 +60,13 @@ void main() {
     await t.pump(const Duration(seconds: 1));
     expect(find.text('모름'), findsNWidgets(2));
     final boxes = [
-      for (final label in ['시주', '일주', '월주', '년주'])
+      for (final label in ['해', '달', '날', '시간'])
         t.getSize(find.descendant(
           of: find.ancestor(of: find.text(label), matching: find.byType(Column)).first,
           matching: find.byType(Container),
         ).first),
     ];
+    expect(find.byType(StretchingOverscrollIndicator), findsNothing);
     expect(boxes.toSet().length, 1);
     expect(boxes.first.width, closeTo((411 - 48 - 24) / 4, 0.5)); // 빈틈 없이 폭을 채운다
   });

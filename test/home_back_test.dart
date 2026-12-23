@@ -101,4 +101,45 @@ void main() {
     await t.scrollUntilVisible(find.text('개인정보 처리방침'), 200);
     expect(find.widgetWithText(TextButton, '개인정보 처리방침'), findsOneWidget);
   });
+
+  testWidgets('한 번 본 오늘 운세는 탭이나 다른 화면에 다녀와도 다시 고민하지 않는다', (t) async {
+    Finder thinking() => find.byWidgetPredicate((w) => w is SpeechBubble && w.text.contains('펼쳐보는 중'));
+    SharedPreferences.setMockInitialValues({
+      'dog': 4,
+      'profile': jsonEncode({'name': '민영', 'male': false, 'birth': '1995-05-05T08:30:00.000', 'timeKnown': true}),
+    });
+    await t.pumpWidget(const UnseWatdaengApp());
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 500));
+    expect(thinking(), findsOneWidget); // 처음 한 번은 고민한다
+    await t.pump(const Duration(seconds: 2));
+    expect(thinking(), findsNothing);
+
+    await t.tap(find.text('내 사주'));
+    await t.pump(const Duration(milliseconds: 300));
+    await t.tap(find.text('오늘'));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(thinking(), findsNothing);
+    expect(find.text('재물운'), findsOneWidget);
+
+    await t.tap(find.byTooltip('강아지 바꾸기'));
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.byTooltip('뒤로')); // 바꾸지 않고 돌아옴
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(thinking(), findsNothing);
+
+    await t.tap(find.byTooltip('강아지 바꾸기'));
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(const Duration(seconds: 1));
+    await t.drag(find.byType(PageView), const Offset(300, 0));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    await t.tap(find.textContaining('한테 볼래요').hitTestable());
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(const Duration(milliseconds: 400));
+    expect(thinking(), findsOneWidget); // 새 강아지는 새로 봐 준다
+    await t.pump(const Duration(seconds: 2));
+  });
 }
