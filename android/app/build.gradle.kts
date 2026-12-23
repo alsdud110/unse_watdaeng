@@ -6,10 +6,12 @@ plugins {
 
 android {
     namespace = "com.unsewatdaeng.app"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 37 // 알림 플러그인이 쓰는 androidx.core 가 37 을 요구
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications 의 예약 알림에 필요
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -42,6 +44,10 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
 
 flutter {
