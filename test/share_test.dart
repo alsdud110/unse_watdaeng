@@ -55,6 +55,8 @@ void main() {
     await t.tap(find.text('운세 모음'));
     await settle(t);
     await t.scrollUntilVisible(find.text('궁합 보기'), 300);
+    await t.ensureVisible(find.text('궁합 보기'));
+    await settle(t);
     await t.tap(find.text('궁합 보기'));
     await settle(t);
     await t.enterText(find.byType(TextField), '지훈');
@@ -76,6 +78,8 @@ void main() {
     await t.tap(find.text('운세 모음'));
     await settle(t);
     await t.scrollUntilVisible(find.text('궁합 보기'), 300);
+    await t.ensureVisible(find.text('궁합 보기'));
+    await settle(t);
     await t.tap(find.text('궁합 보기'));
     await settle(t);
     await t.ensureVisible(find.text('음력'));
@@ -108,6 +112,8 @@ void main() {
     await t.tap(find.text('운세 모음'));
     await settle(t);
     await t.scrollUntilVisible(find.text('궁합 보기'), 300);
+    await t.ensureVisible(find.text('궁합 보기'));
+    await settle(t);
     await t.tap(find.text('궁합 보기'));
     await settle(t);
     await t.tap(find.widgetWithText(FilledButton, '궁합 보기'));
