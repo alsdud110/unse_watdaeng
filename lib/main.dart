@@ -260,7 +260,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
   SharedPreferences? prefs;
   int? dog;
   Profile? profile;
-  int? evening; // 저녁 알림 시각(시). 꺼져 있으면 null
+  bool nightNote = false; // 밤 11시 내일 운세 알림
   DateTime? _openedDay; // 알림으로 열어 둔 운세 날짜
   // 바꾸는 중이어도 기존 값은 지우지 않는다 → 뒤로 가면 그대로
   bool pickingDog = false, editing = false;
@@ -288,9 +288,9 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       dog = p.getInt('dog');
       final j = p.getString('profile');
       profile = j == null ? null : Profile.fromJson(jsonDecode(j));
-      evening = p.getInt('evening');
+      nightNote = p.getBool('nightNote') ?? false;
     });
-    if (evening == null) return;
+    if (!nightNote) return;
     _syncEvening();
     final day = await eveningNotifier.launchedFrom();
     if (day != null) _openDay(day);
@@ -301,21 +301,20 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
     if (state != AppLifecycleState.resumed) return;
     setState(() {}); // 자정을 넘겨 돌아왔으면 오늘 운세를 새로 그린다
     // 30일치만 예약되므로 앱을 볼 때마다 다시 채운다
-    if (evening != null) _syncEvening();
+    if (nightNote) _syncEvening();
   }
 
   void _syncEvening() {
-    final (d, p, h) = (dog, profile, evening);
+    final (d, p) = (dog, profile);
     eveningNotifier.schedule(
-      d == null || p == null || h == null
+      !nightNote || d == null || p == null
           ? const []
-          : eveningNotes(dogs[d], p, DateTime.now(), h),
-      h ?? 0,
+          : eveningNotes(dogs[d], p, DateTime.now()),
     );
   }
 
-  Future<void> setEvening(int? hour) async {
-    if (hour != null && evening == null) {
+  Future<void> setNightNote(bool on) async {
+    if (on) {
       final ok = await eveningNotifier.requestPermission();
       if (!mounted) return;
       if (!ok) {
@@ -327,8 +326,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         return;
       }
     }
-    hour == null ? prefs!.remove('evening') : prefs!.setInt('evening', hour);
-    setState(() => evening = hour);
+    prefs!.setBool('nightNote', on);
+    setState(() => nightNote = on);
     _syncEvening();
   }
 
@@ -355,7 +354,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       dog = i;
       pickingDog = false;
     });
-    if (evening != null) _syncEvening();
+    if (nightNote) _syncEvening();
   }
 
   void saveProfile(Profile p) {
@@ -364,7 +363,7 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
       profile = p;
       editing = false;
     });
-    if (evening != null) _syncEvening();
+    if (nightNote) _syncEvening();
   }
 
   @override
@@ -396,8 +395,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
         profile: profile!,
         onChangeDog: () => setState(() => pickingDog = true),
         onEditProfile: () => setState(() => editing = true),
-        evening: evening,
-        onEvening: setEvening,
+        nightNote: nightNote,
+        onNightNote: setNightNote,
       );
     }
     // 안드로이드 뒤로 버튼도 앱을 끄지 않고 이전 화면으로
@@ -1178,16 +1177,16 @@ class FortunePage extends StatefulWidget {
   final Dog dog;
   final Profile profile;
   final VoidCallback onChangeDog, onEditProfile;
-  final int? evening;
-  final ValueChanged<int?> onEvening;
+  final bool nightNote;
+  final ValueChanged<bool> onNightNote;
   const FortunePage({
     super.key,
     required this.dog,
     required this.profile,
     required this.onChangeDog,
     required this.onEditProfile,
-    required this.evening,
-    required this.onEvening,
+    required this.nightNote,
+    required this.onNightNote,
   });
   @override
   State<FortunePage> createState() => _FortunePageState();
@@ -1233,8 +1232,8 @@ class _FortunePageState extends State<FortunePage> {
           profile: profile,
           saju: saju,
           now: now,
-          evening: widget.evening,
-          onEvening: widget.onEvening,
+          nightNote: widget.nightNote,
+          onNightNote: widget.onNightNote,
         ),
         1 => _MoreTab(dog: dog, profile: profile, saju: saju, now: now),
         _ => _SajuTab(dog: dog, profile: profile, saju: saju),
@@ -1289,15 +1288,15 @@ class _TodayTab extends StatefulWidget {
   final Profile profile;
   final Saju saju;
   final DateTime now;
-  final int? evening;
-  final ValueChanged<int?> onEvening;
+  final bool nightNote;
+  final ValueChanged<bool> onNightNote;
   const _TodayTab({
     required this.dog,
     required this.profile,
     required this.saju,
     required this.now,
-    required this.evening,
-    required this.onEvening,
+    required this.nightNote,
+    required this.onNightNote,
   });
   @override
   State<_TodayTab> createState() => _TodayTabState();
@@ -1384,51 +1383,36 @@ class _TodayTabState extends State<_TodayTab> {
               child: Text('${dog.name} 카드로 자랑하기'),
             ),
           ),
-          _EveningSection(dog, widget.evening, widget.onEvening),
+          _NightNoteSection(dog, widget.nightNote, widget.onNightNote),
         ],
       ],
     );
   }
 }
 
-/// 저녁 알림 켜기: 매일 저녁 강아지가 내일 운세를 알려 준다
-class _EveningSection extends StatelessWidget {
+/// 밤 알림 켜기: 매일 밤 11시에 강아지가 내일 운세를 알려 준다
+class _NightNoteSection extends StatelessWidget {
   final Dog dog;
-  final int? hour;
-  final ValueChanged<int?> onChanged;
-  const _EveningSection(this.dog, this.hour, this.onChanged);
+  final bool on;
+  final ValueChanged<bool> onChanged;
+  const _NightNoteSection(this.dog, this.on, this.onChanged);
 
   @override
   Widget build(BuildContext context) => _Section('내일 운세 알림', [
     SwitchListTile(
       contentPadding: EdgeInsets.zero,
       // 안드로이드는 정확한 시각 권한 없이는 최대 1시간쯤 늦게 띄울 수 있어 "쯤"
-      title: Text('매일 저녁 ${(hour ?? 21) - 12}시쯤'),
+      title: const Text('매일 밤 ${noteHour - 12}시쯤'),
       subtitle: FlowText(
         '${josa(dog.name, '이', '가')} 내일 운세를 알려 줘요',
         style: _soft,
       ),
-      value: hour != null,
+      value: on,
       onChanged: (v) {
         HapticFeedback.selectionClick();
-        onChanged(v ? 21 : null);
+        onChanged(v);
       },
     ),
-    if (hour != null) ...[
-      const SizedBox(height: 8),
-      SizedBox(
-        width: double.infinity,
-        child: SegmentedButton<int>(
-          showSelectedIcon: false,
-          segments: [
-            for (final h in const [19, 20, 21, 22])
-              ButtonSegment(value: h, label: Text('${h - 12}시')),
-          ],
-          selected: {hour!},
-          onSelectionChanged: (s) => onChanged(s.first),
-        ),
-      ),
-    ],
   ]);
 }
 
@@ -1811,7 +1795,7 @@ class _PeriodPage extends StatelessWidget {
   }
 }
 
-/// 하루 운세 화면(달력 칸, 저녁 알림)
+/// 하루 운세 화면(달력 칸, 밤 알림)
 Widget _dayPage(
   Dog dog,
   Profile profile,

@@ -9,7 +9,7 @@
 처음 실행 → 강아지 선택 → 정보 입력(강아지가 한 화면에 하나씩 묻는 대화형: 이름 → 성별 → 양력/음력·윤달·생일 휠 → 시간 휠/모름 → "맞아요?" 확인) → 운세 화면(아래 탭: 오늘 / 운세 모음 / 내 사주).
 운세 모음: 이번 달 · 올해 · 신년(11~12월에만) 운세, 분야별 운세 5개(오늘부터 7일 흐름 막대(오늘·내일·요일) + 오늘·이번 달·올해), 좋은 날 달력(날마다 총운, 누르면 그날 운세), 궁합.
 앱바 🐾 = 강아지 다시 고르기, ✏️ = 정보 다시 입력, 공유(오늘 탭) = 오늘 운세 카드.
-공유: 오늘 운세 카드(앱바·오늘 탭 아래 버튼)와 궁합 카드(궁합 결과). `_ShareCard` 360×450(4:5)을 `RepaintBoundary` 로 1080×1350 PNG 로 찍어 `share_plus` 로 보낸다. 카드 = 강아지(표정) + 말풍선 + 도장 점수 + 다섯 강아지 줄(설치 호기심). 이름은 끌 수 있고 생일은 넣지 않는다. 스토어 링크는 `lib/store_links.dart` 의 `appStoreUrl`·`playStoreUrl` 두 줄에만 넣는다(비어 있으면 검색 안내, 하나만 있으면 그 링크 + 다른 쪽 검색 안내). 저장은 `shared_preferences`(`dog`, `profile` JSON, `evening` 알림 시각)만, 서버 없음.
+공유: 오늘 운세 카드(앱바·오늘 탭 아래 버튼)와 궁합 카드(궁합 결과). `_ShareCard` 360×450(4:5)을 `RepaintBoundary` 로 1080×1350 PNG 로 찍어 `share_plus` 로 보낸다. 카드 = 강아지(표정) + 말풍선 + 도장 점수 + 다섯 강아지 줄(설치 호기심). 이름은 끌 수 있고 생일은 넣지 않는다. 스토어 링크는 `lib/store_links.dart` 의 `appStoreUrl`·`playStoreUrl` 두 줄에만 넣는다(비어 있으면 검색 안내, 하나만 있으면 그 링크 + 다른 쪽 검색 안내). 저장은 `shared_preferences`(`dog`, `profile` JSON, `nightNote` 알림 켜짐)만, 서버 없음.
 
 ## 파일
 - `lib/saju.dart` — 계산과 풀이 문구 전부
@@ -27,7 +27,7 @@
   - 표정: 운세 탭은 1.6초 think → 결과 공개(총운 78점↑ happy, 62점↓ sad = `goodScore`/`badScore`, 각각 1년 중 약 12%·8%). 도장 大吉/吉/小吉, 달력 빨간 칸도 같은 기준. 쓰다듬으면 1.5초 happy. 표정 그림이 없으면 기본 그림
   - 강아지 선택은 옆으로 넘기는 PageView, 배경이 강아지 색으로 바뀜
   - `_FortuneBody`(도장 + 분야별 `_AreaRow` + 행운)를 오늘 탭과 `_PeriodPage` 가 같이 씀. 분야 아이콘은 `assets/icons/{money,love,work,health,people,luck}.png`
-- `lib/evening.dart` — 저녁 알림: 매일 저녁(기본 9시, 7~10시 중 선택) **다음 날** 운세를 강아지 말투로. 서버 없이 `flutter_local_notifications` 로 30일치를 하루씩 예약하고 앱을 열 때마다 다시 채운다. 누르면 내일 운세 화면. 안드로이드는 최대 1시간쯤 늦게 뜰 수 있어 화면에 "9시쯤"으로 적는다. 켜고 끄기는 오늘 탭 맨 아래, 기본은 꺼짐. 잠금 화면에 뜨므로 이름은 넣지 않는다. 테스트는 `eveningNotifier` 를 가짜로 바꾼다(`test/evening_test.dart`)
+- `lib/evening.dart` — 밤 알림: 매일 **밤 11시 고정**(대표 결정) **다음 날** 운세. 제목은 강아지별 7개(`noteTitles`), 본문은 점수대별(`noteBodies`)을 날짜 순서로 돌려 쓴다. 늦으면 자정을 넘길 수 있어 본문에 "내일(24일)"처럼 날짜를 꼭 넣는다. 서버 없이 `flutter_local_notifications` 로 30일치를 하루씩 예약하고 앱을 열 때마다 다시 채운다. 누르면 내일 운세 화면. 안드로이드는 최대 1시간쯤 늦게 뜰 수 있어 화면에 "11시쯤"으로 적는다. 켜고 끄기는 오늘 탭 맨 아래, 기본은 꺼짐. 잠금 화면에 뜨므로 이름은 넣지 않는다. 테스트는 `eveningNotifier` 를 가짜로 바꾼다(`test/evening_test.dart`)
 - `test/dog_talk_test.dart` — 강아지 탭 → 대사 넘김, 점수별 표정
 - `test/profile_picker_test.dart` — 대화형 입력: 이름 → 성별 → 생일 휠 → 시간 휠 → 확인 후 저장
 - `test/home_back_test.dart` — 뒤로 가기, 운세 모음(이번 달·분야별·달력·궁합) 화면이 열림
