@@ -444,7 +444,8 @@ class _HomeState extends State<Home> with WidgetsBindingObserver {
 class LivelyDog extends StatefulWidget {
   final Dog dog;
   final double size;
-  final String? mood; // null(기본) · happy · sad · think
+  final String?
+  mood; // null(기본) · happy · sad · think · 분야 이름(money 등) · hanbok
   final VoidCallback? onTap;
   const LivelyDog(
     this.dog, {
@@ -474,8 +475,7 @@ class _LivelyDogState extends State<LivelyDog> with TickerProviderStateMixin {
   double _heartX = 0;
   Timer? _pet; // 쓰다듬는 중이면 잠깐 happy 표정
 
-  String _path(String? mood) =>
-      'assets/dogs/${widget.dog.image}${mood == null ? '' : '_$mood'}.png';
+  String _path(String? mood) => _dogAsset(widget.dog, mood);
 
   @override
   void didChangeDependencies() {
@@ -487,7 +487,7 @@ class _LivelyDogState extends State<LivelyDog> with TickerProviderStateMixin {
     } else if (!idle.isAnimating) {
       idle.repeat(reverse: true);
     }
-    for (final m in [null, 'happy', 'sad', 'think']) {
+    for (final m in {null, 'happy', 'sad', 'think', widget.mood}) {
       precacheImage(AssetImage(_path(m)), context, onError: (_, _) {});
     }
   }
@@ -1738,12 +1738,14 @@ class _MoreTab extends StatelessWidget {
     String title,
     PeriodFortune pf, {
     String? caption,
+    String? mood,
   }) => _PeriodPage(
     dog: dog,
     weak: saju.weakElem,
     title: title,
     pf: pf,
     caption: caption ?? pf.periodLabel,
+    mood: mood,
   );
 
   @override
@@ -1752,8 +1754,12 @@ class _MoreTab extends StatelessWidget {
     final newYear = now.month >= 11;
     Widget monthPage() =>
         _period(context, '이번 달 운세', monthFortune(saju, profile.male, now));
-    Widget newYearPage() =>
-        _period(context, '$next 신년운세', yearFortune(saju, profile.male, next));
+    Widget newYearPage() => _period(
+      context,
+      '$next 신년운세',
+      yearFortune(saju, profile.male, next),
+      mood: 'hanbok',
+    );
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 16, 24, 48),
       children: [
@@ -1766,7 +1772,7 @@ class _MoreTab extends StatelessWidget {
         // 지금 가장 볼 만한 운세 하나를 강아지가 권한다(11~12월은 신년, 그 밖엔 이번 달)
         Row(
           children: [
-            LivelyDog(dog, size: 128),
+            LivelyDog(dog, size: 128, mood: newYear ? 'hanbok' : null),
             const SizedBox(width: 16),
             Expanded(
               child: Column(
@@ -1894,7 +1900,9 @@ class _PeriodPage extends StatelessWidget {
   final String title, caption;
   final PeriodFortune pf;
   final int weak;
+  final String? mood; // 없으면 점수에 맞는 표정
   const _PeriodPage({
+    this.mood,
     required this.weak,
     required this.dog,
     required this.title,
@@ -1913,7 +1921,7 @@ class _PeriodPage extends StatelessWidget {
           DogTalk(
             dog: dog,
             size: 160,
-            mood: moodFor(pf.total),
+            mood: mood ?? moodFor(pf.total),
             lines: [
               dog.say('${pf.periodLabel} 운세 봐왔어요. ${best.area.ko}운이 제일 좋아요!'),
               dog.say('${worst.area.ko}운은 살살 다뤄요. ${worst.summary}'),
@@ -1988,7 +1996,7 @@ class _AreaPage extends StatelessWidget {
           DogTalk(
             dog: dog,
             size: 150,
-            mood: moodFor(today.score),
+            mood: area.name, // 재물운이면 복주머니, 애정운이면 하트…
             lines: [
               dog.say('앞으로 일주일 중엔 ${dayName(bestI)}이 ${area.ko}운이 제일 좋아요!'),
               dog.say(today.summary),
@@ -2911,8 +2919,12 @@ String josa(String word, String a, String b) {
   return word + (c >= 0 && c <= 11171 && c % 28 != 0 ? a : b);
 }
 
-String _dogAsset(Dog d, [String? mood]) =>
-    'assets/dogs/${d.image}${mood == null ? '' : '_$mood'}.png';
+/// 표정은 png, 분야별 소품과 한복은 webp
+String _dogAsset(Dog d, [String? mood]) => switch (mood) {
+  null => 'assets/dogs/${d.image}.png',
+  'happy' || 'sad' || 'think' => 'assets/dogs/${d.image}_$mood.png',
+  _ => 'assets/dogs/${d.image}_$mood.webp',
+};
 
 /// 카드 한 장(360×450 = 4:5, 저장은 1080×1350)
 class _ShareCard extends StatelessWidget {
