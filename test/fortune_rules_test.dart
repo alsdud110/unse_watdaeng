@@ -227,6 +227,28 @@ void main() {
       }
     });
 
+    test('부족한 기운 풀이가 권하는 색·물건은 행운 색·물건과 같은 오행', () {
+      const words = [['초록색', '초록 화분'], ['빨간색', '향초'], ['노란색', '도자기 컵'], ['흰색', '은반지'], ['남색', '텀블러']];
+      final colors = <int, String>{}, items = <int, Set<String>>{};
+      for (final (s, male) in people) {
+        for (var d = 0; d < 60; d++) {
+          final day = DateTime(2026, 1, 1).add(Duration(days: d));
+          colors[s.weakElem] = todayFortune(s, day, male).color;
+          (items[s.weakElem] ??= {}).add(dayFortune(s, male, day).lucky[1]);
+        }
+      }
+      expect(colors, isNotEmpty);
+      for (var e = 0; e < 5; e++) {
+        for (final w in words[e]) {
+          expect(elemLack[e], contains(w));
+        }
+        if (colors[e] != null) {
+          expect(colors[e], words[e][0]);
+          expect(items[e], contains(words[e][1]));
+        }
+      }
+    });
+
     test('행운 음식·물건은 부족한 오행, 조심할 것은 넘치는 오행에서 고른다', () {
       const weakWords = [['샐러드', '녹차', '시금치', '청포도', '초록', '나무', '식물'], ['토마토', '딸기', '떡볶이', '커피', '빨간', '향초', '선글라스'], ['고구마', '단호박', '꿀떡', '된장', '노란', '도자기', '다이어리'], ['배', '우유', '두부', '흰', '은반지', '금속'], ['미역국', '블루베리', '검은콩', '보리차', '텀블러', '남색', '유리']];
       for (final (s, male) in people) {

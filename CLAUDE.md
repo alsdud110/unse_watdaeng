@@ -27,11 +27,11 @@
   - 표정: 운세 탭은 1.6초 think → 결과 공개(총운 78점↑ happy, 62점↓ sad = `goodScore`/`badScore`, 각각 1년 중 약 12%·8%). 도장 大吉/吉/小吉, 달력 빨간 칸도 같은 기준. 쓰다듬으면 1.5초 happy. 표정 그림이 없으면 기본 그림
   - 강아지 선택은 옆으로 넘기는 PageView, 배경이 강아지 색으로 바뀜
   - **온보딩(강아지 고르기·정보 입력) UI 는 바꾸지 않는다**(대표 결정). 폰 글자는 1.3배까지만 따라 커지고(`_FitText`), 강아지 고르기는 넘칠 때만 통째로 줄어든다
-  - 내 사주 탭: **결과를 크게 먼저, 근거는 작게 아래**(대표 결정). "바다 같은 사람" → 많은·부족한 기운(크게) → 개수 → 여덟 글자. 시주·일주 같은 용어 대신 해·달·날·시간 + 입력한 생일(1995년). 오행은 어디서나 나무·불·흙·쇠·물(`elemKo`)로만 부른다
+  - 내 사주 탭: **결과를 크게 먼저, 근거는 작게 아래**(대표 결정). "바다 같은 사람" → 많은·부족한 기운(그림 + 이름 크게 + 뜻 `elemMany`·`elemLack`) → 개수 → 여덟 글자. 시주·일주 같은 용어 대신 해·달·날·시간 + 입력한 생일(1995년). 오행은 어디서나 나무·불·흙·쇠·물(`elemKo`)로만 부른다
   - 탭은 한 번 열면 버리지 않는다(`IndexedStack`). 오늘 운세를 고민하는 장면은 앱을 켜고 처음 한 번만, 강아지·정보·날짜가 바뀌면 다시(`_seen`)
   - 끝까지 스크롤해도 늘어나거나 튕기지 않는다(`_FlatScroll`)
   - 정보 입력(`ProfilePage`) 배치: 강아지는 모든 단계에서 같은 자리·크기, 답하는 부분은 남은 공간 가운데, '다음'은 맨 아래 고정(키보드가 뜨면 그 위). 이름 단계만 키보드 높이만큼 강아지가 작아진다
-  - `_FortuneBody`(도장 + 분야별 `_AreaRow` + 행운)를 오늘 탭과 `_PeriodPage` 가 같이 씀. 분야 아이콘은 `assets/icons/{money,love,work,health,people,luck}.png`
+  - `_FortuneBody`(도장 + 분야별 `_AreaRow` + 행운)를 오늘 탭과 `_PeriodPage` 가 같이 씀. 분야 아이콘은 `assets/icons/{money,love,work,health,people,luck}.png`, 오행 그림은 `{wood,fire,earth,metal,water}.png`(ChatGPT 로 기존 아이콘을 그림체 기준으로 첨부해 만듦, 192px 투명)
 - `lib/motion.dart` — 모션 규칙(app-polish): `showAppSnack`(기본 SnackBar 대신, 아래에서 올라왔다 사라짐), `SpringPop`(아래 탭 아이콘), `LinearSpinner`(카드 만드는 중), 글자 애니메이션 `LineStagger`(탭 제목)·`WordRise`(운세 제목)·`BlurInText`(궁합 이름표)·`RollText`(달력의 달). 한 화면에 2개까지. '동작 줄이기'면 글자 애니메이션과 스프링은 멈춤
 - `lib/evening.dart` — 밤 알림: 매일 **밤 11시 고정**(대표 결정) **다음 날** 운세. 제목은 강아지별 7개(`noteTitles`), 본문은 점수대별(`noteBodies`)을 날짜 순서로 돌려 쓴다. 늦으면 자정을 넘길 수 있어 본문에 "내일(24일)"처럼 날짜를 꼭 넣는다. 서버 없이 `flutter_local_notifications` 로 30일치를 하루씩 예약하고 앱을 열 때마다 다시 채운다. 누르면 내일 운세 화면. 안드로이드는 최대 1시간쯤 늦게 뜰 수 있어 화면에 "11시쯤"으로 적는다. 켜고 끄기는 오늘 탭 맨 아래, 기본은 꺼짐. 잠금 화면에 뜨므로 이름은 넣지 않는다. 테스트는 `eveningNotifier` 를 가짜로 바꾼다(`test/evening_test.dart`)
 - `test/dog_talk_test.dart` — 강아지 탭 → 대사 넘김, 점수별 표정
