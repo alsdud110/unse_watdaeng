@@ -25,7 +25,7 @@ void main() {
     }
   });
 
-  testWidgets('배너는 세 탭 모두 앱바 바로 아래에 하나만 있다', (t) async {
+  testWidgets('배너는 세 탭 모두 탭바 바로 위에 하나만 있다', (t) async {
     SharedPreferences.setMockInitialValues({
       'dog': 0,
       'profile': jsonEncode({
@@ -40,8 +40,9 @@ void main() {
     for (final tab in ['오늘', '운세 모음', '내 사주']) {
       await t.tap(find.text(tab).last);
       await t.pump(const Duration(seconds: 1));
-      expect(find.byType(TopBanner), findsOneWidget);
-      expect(t.getRect(find.byType(TopBanner)).top, t.getRect(find.byType(AppBar)).bottom);
+      expect(find.byType(BottomBanner), findsOneWidget);
+      expect(t.getRect(find.byType(BottomBanner)).bottom, t.getRect(find.byType(NavigationBar)).top);
+      expect(find.ancestor(of: find.byType(BottomBanner), matching: find.byType(Scrollable)), findsNothing);
     }
   });
 }
