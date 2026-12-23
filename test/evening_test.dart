@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unse_watdaeng/evening.dart';
+import 'package:unse_watdaeng/line_break.dart';
 import 'package:unse_watdaeng/main.dart';
 import 'package:unse_watdaeng/saju.dart';
 
@@ -98,7 +99,7 @@ void main() {
       await t.tap(find.byType(Switch));
       await t.pump(const Duration(seconds: 1));
       expect(t.widget<Switch>(find.byType(Switch)).value, isFalse);
-      expect(find.byType(SnackBar), findsOneWidget);
+      expect(find.byWidgetPredicate((w) => w is FlowText && w.text.startsWith('알림이 꺼져 있어요')), findsOneWidget);
       expect((fake.notes, await saved()), (null, false));
     });
 
