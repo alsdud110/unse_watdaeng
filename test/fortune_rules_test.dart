@@ -1,0 +1,341 @@
+// 운세가 "돌아가는지"가 아니라 "명리 규칙대로 맞게 나오는지" 검증한다.
+// 간지는 lunar 패키지와 독립된 계산식(율리우스일·오호둔·연도식)으로 대조한다.
+import 'package:flutter_test/flutter_test.dart';
+import 'package:unse_watdaeng/saju.dart';
+
+/// 율리우스일(JDN). 2000-01-01 = 2451545
+int jdn(DateTime d) {
+  final a = (14 - d.month) ~/ 12, y = d.year + 4800 - a, m = d.month + 12 * a - 3;
+  return d.day + (153 * m + 2) ~/ 5 + 365 * y + y ~/ 4 - y ~/ 100 + y ~/ 400 - 32045;
+}
+
+/// 60갑자 번호(0 = 甲子) → Pillar
+Pillar cycle(int i) => Pillar(i % 10, i % 12);
+
+double avg(Iterable<int> xs) => xs.reduce((a, b) => a + b) / xs.length;
+
+final people = [
+  for (var y = 1965; y < 2010; y += 4)
+    for (final m in [2, 6, 10])
+      for (final male in [true, false]) (Saju.of(Profile('a', male, DateTime(y, m, (y * 7 + m) % 27 + 1, 9), true)), male),
+];
+
+/// 일지와 합·충이 아니고 도화도 아닌 지지(분야 규칙만 따로 보려고)
+int neutralZhi(Saju s, int avoidGz) {
+  for (var z = 0; z < 12; z++) {
+    if (isClash(s.day.zhi, z) || isHarmony(s.day.zhi, z)) continue;
+    if (peachOf(s.pillars[0]!.zhi) == z || peachOf(s.day.zhi) == z) continue;
+    if ((zhiElem(z) - ganElem(s.me) + 5) % 5 == avoidGz) continue;
+    return z;
+  }
+  throw StateError('no neutral zhi');
+}
+
+/// 사람 s 에게 십신 그룹 g 인 천간을 가진 기둥으로 여러 시드 평균 점수
+double areaAvg(Saju s, bool male, int g, Area a, {int? zhi}) {
+  final gan = (ganElem(s.me) + g) % 5 * 2 + s.me % 2; // 같은 음양 쪽(비견·식신·편재·편관·편인)
+  final z = zhi ?? neutralZhi(s, -1);
+  return avg([for (var seed = 0; seed < 40; seed++) fortuneFor(s, male, Pillar(gan, z), '', seed)[a].score]);
+}
+
+void main() {
+  group('간지 — 외부 계산식과 대조', () {
+    test('일진: 율리우스일 공식과 1990~2040년 전부 일치', () {
+      for (var d = DateTime(1990); d.year < 2041; d = d.add(const Duration(days: 7))) {
+        final want = cycle((jdn(d) + 49) % 60);
+        expect(todayPillar(d).hanja, want.hanja, reason: '$d');
+      }
+      expect(todayPillar(DateTime(2026, 12, 23)).hanja, '辛未');
+    });
+
+    test('세운: (연도-4) 공식과 1950~2050년 전부 일치', () {
+      for (var y = 1950; y <= 2050; y++) {
+        expect(yearPillar(y).hanja, cycle((y - 4) % 60).hanja, reason: '$y');
+      }
+    });
+
+    test('월운: 오호둔(년간으로 월간 정하기)과 2000~2035년 매달 15일 일치', () {
+      for (var y = 2000; y <= 2035; y++) {
+        for (var m = 1; m <= 12; m++) {
+          final zhi = m % 12; // 15일은 그 달 절기 뒤: 1월 丑 … 12월 子
+          final sy = m == 1 ? y - 1 : y; // 1월 15일은 아직 입춘 전 → 전년 기준
+          final yearGan = (sy - 4) % 10;
+          final gan = ((yearGan % 5) * 2 + 2 + (zhi - 2 + 12) % 12) % 10; // 甲己년 丙寅월 시작
+          expect(monthPillar(DateTime(y, m, 15)).hanja, '${ganHanja[gan]}${zhiHanja[zhi]}', reason: '$y-$m');
+        }
+      }
+    });
+
+    test('입춘 전날·당일: 년주가 바뀌는 경계', () {
+      expect(Saju.of(Profile('a', true, DateTime(2026, 2, 3, 12), true)).pillars[0]!.hanja, '乙巳');
+      expect(Saju.of(Profile('a', true, DateTime(2026, 2, 5, 12), true)).pillars[0]!.hanja, '丙午');
+    });
+  });
+
+  group('십신·오행 대응표', () {
+    test('갑목 일간 기준 십신 10개', () {
+      expect([for (var o = 0; o < 10; o++) tenGodName(0, o)],
+          ['비견', '겁재', '식신', '상관', '편재', '정재', '편관', '정관', '편인', '정인']);
+    });
+    test('음간(을목)은 음양이 바뀐다', () {
+      expect([for (var o = 0; o < 10; o++) tenGodName(1, o)],
+          ['겁재', '비견', '상관', '식신', '정재', '편재', '정관', '편관', '정인', '편인']);
+    });
+    test('지지 오행: 子亥 수, 寅卯 목, 巳午 화, 申酉 금, 辰戌丑未 토', () {
+      expect([for (var z = 0; z < 12; z++) zhiElem(z)], [4, 2, 0, 0, 2, 1, 1, 2, 3, 3, 2, 4]);
+    });
+    test('육합·충·도화', () {
+      const pairs = [(0, 1), (2, 11), (3, 10), (4, 9), (5, 8), (6, 7)]; // 子丑 寅亥 卯戌 辰酉 巳申 午未
+      for (final (a, b) in pairs) {
+        expect(isHarmony(a, b) && isHarmony(b, a), isTrue);
+      }
+      for (var z = 0; z < 12; z++) {
+        expect(isClash(z, (z + 6) % 12), isTrue);
+      }
+      // 寅午戌→卯, 申子辰→酉, 巳酉丑→午, 亥卯未→子
+      expect([for (final z in [2, 6, 10, 8, 0, 4, 5, 9, 1, 11, 3, 7]) zhiHanja[peachOf(z)]].join(), '卯卯卯酉酉酉午午午子子子');
+    });
+    test('건강: 목-간, 화-심장, 토-위장, 금-폐, 수-신장', () {
+      expect(elemOrgan.map((o) => o.split('·').first), ['간', '심장', '위장', '폐', '신장']);
+    });
+  });
+
+  group('분야별 운세 — 명리 규칙', () {
+    test('재물운: 재성 날이 가장 높고 비겁(군겁쟁재) 날이 가장 낮다', () {
+      for (final (s, male) in people) {
+        final v = [for (var g = 0; g < 5; g++) areaAvg(s, male, g, Area.money)];
+        expect(v.indexOf(v.reduce((a, b) => a > b ? a : b)), 2);
+        expect(v.indexOf(v.reduce((a, b) => a < b ? a : b)), 0);
+        expect(v[1], greaterThan(v[3])); // 식상생재
+      }
+    });
+
+    test('애정운: 여자는 관성, 남자는 재성이 연인의 별 / 여자 식상·남자 비겁은 가장 낮다', () {
+      for (final (s, male) in people) {
+        final v = [for (var g = 0; g < 5; g++) areaAvg(s, male, g, Area.love)];
+        final top = v.indexOf(v.reduce((a, b) => a > b ? a : b));
+        final low = v.indexOf(v.reduce((a, b) => a < b ? a : b));
+        expect(top, male ? 2 : 3);
+        expect(low, male ? 0 : 1);
+      }
+    });
+
+    test('직장·학업운: 관성·인성이 1·2위, 식상(상관견관)이 가장 낮다', () {
+      for (final (s, male) in people) {
+        final v = [for (var g = 0; g < 5; g++) areaAvg(s, male, g, Area.work)];
+        final order = [0, 1, 2, 3, 4]..sort((a, b) => v[b].compareTo(v[a]));
+        expect(order.take(2).toSet(), {3, 4});
+        expect(order.last, 1);
+      }
+    });
+
+    test('대인관계운: 비겁(친구·동료) 날이 가장 높다', () {
+      for (final (s, male) in people) {
+        final v = [for (var g = 0; g < 5; g++) areaAvg(s, male, g, Area.people)];
+        expect(v.indexOf(v.reduce((a, b) => a > b ? a : b)), 0);
+      }
+    });
+
+    test('건강운: 부족한 오행이 들어오는 날 > 넘치는 오행이 들어오는 날', () {
+      for (final (s, male) in people) {
+        if (s.weakElem == s.strongElem) continue;
+        double at(int elem) {
+          final g = (elem - ganElem(s.me) + 5) % 5;
+          return areaAvg(s, male, g, Area.health);
+        }
+        expect(at(s.weakElem), greaterThan(at(s.strongElem)));
+      }
+    });
+
+    test('합·충: 오행이 같은 보통 날보다 일지와 육합이면 정확히 +10, 충이면 정확히 −12 (모든 분야)', () {
+      var harmChecked = 0, clashChecked = 0;
+      for (final (s, male) in people) {
+        bool plain(int z) =>
+            !isClash(s.day.zhi, z) && !isHarmony(s.day.zhi, z) && peachOf(s.pillars[0]!.zhi) != z && peachOf(s.day.zhi) != z;
+        final gan = (ganElem(s.me) + 2) % 5 * 2 + s.me % 2;
+        for (final (z, delta) in [
+          ([for (var z = 0; z < 12; z++) z].firstWhere((z) => isHarmony(s.day.zhi, z)), 10),
+          ((s.day.zhi + 6) % 12, -12),
+        ]) {
+          if (peachOf(s.pillars[0]!.zhi) == z || peachOf(s.day.zhi) == z) continue;
+          final twins = [for (var o = 0; o < 12; o++) o].where((o) => o != z && zhiElem(o) == zhiElem(z) && plain(o));
+          if (twins.isEmpty) continue;
+          for (var seed = 0; seed < 5; seed++) {
+            final f = fortuneFor(s, male, Pillar(gan, z), '', seed), g = fortuneFor(s, male, Pillar(gan, twins.first), '', seed);
+            for (final a in Area.values) {
+              expect(f[a].score, (g[a].score + delta).clamp(30, 99), reason: '${a.ko} ${zhiHanja[z]} vs ${zhiHanja[twins.first]}');
+            }
+          }
+          delta > 0 ? harmChecked++ : clashChecked++;
+        }
+      }
+      expect(harmChecked, greaterThan(5));
+      expect(clashChecked, greaterThan(5));
+    });
+
+    test('도화살: 도화 지지가 들어오면 애정운 +12, 다른 분야는 그대로', () {
+      var checked = 0;
+      for (final (s, male) in people) {
+        final peach = peachOf(s.pillars[0]!.zhi);
+        if (isClash(s.day.zhi, peach) || isHarmony(s.day.zhi, peach)) continue;
+        // 도화와 오행이 같고(지지 십신 같음) 합·충·도화가 아닌 비교용 지지
+        final others = [for (var z = 0; z < 12; z++) z].where((z) =>
+            zhiElem(z) == zhiElem(peach) && z != peach && !isClash(s.day.zhi, z) && !isHarmony(s.day.zhi, z) &&
+            peachOf(s.day.zhi) != z && peachOf(s.pillars[0]!.zhi) != z);
+        if (others.isEmpty) continue;
+        final gan = (ganElem(s.me) + 2) % 5 * 2 + s.me % 2; // 재성 날로 고정
+        for (var seed = 0; seed < 5; seed++) {
+          final p1 = fortuneFor(s, male, Pillar(gan, peach), '', seed), p2 = fortuneFor(s, male, Pillar(gan, others.first), '', seed);
+          expect(p1[Area.love].text, contains('도화'));
+          expect(p2[Area.love].text, isNot(contains('도화')));
+          final want = (p2[Area.love].score + 12).clamp(30, 99);
+          // 시드 흔들림이 지지와 무관하게 같으므로 정확히 +12(상한 99)
+          expect(p1[Area.love].score, want);
+          expect(p1[Area.money].score, p2[Area.money].score);
+        }
+        checked++;
+      }
+      expect(checked, greaterThan(5));
+    });
+  });
+
+  group('풀이 문구와 점수가 서로 맞는지', () {
+    test('요약 문구는 점수 구간(75↑ 높음 / 55~74 보통 / 54↓ 낮음)과 일치', () {
+      const hi = ['환하게', '설렘', '인정받아요', '활기차요', '모여요'];
+      const lo = ['닫아', '서운함', '한 번 더', '푹 쉬는', '조심하면'];
+      for (final (s, male) in people.take(12)) {
+        for (var d = 0; d < 120; d++) {
+          for (final a in dayFortune(s, male, DateTime(2026, 1, 1).add(Duration(days: d))).areas) {
+            final isHi = hi.any(a.summary.contains), isLo = lo.any(a.summary.contains);
+            expect(isHi, a.score >= 75, reason: '${a.area.ko} ${a.score} ${a.summary}');
+            expect(isLo, a.score <= 54, reason: '${a.area.ko} ${a.score} ${a.summary}');
+          }
+        }
+      }
+    });
+
+    test('"좋은 기운" 풀이인데 점수가 보통 이하면 반드시 이유(다만…)를 덧붙인다', () {
+      for (final (s, male) in people) {
+        for (var d = 0; d < 365; d += 2) {
+          final f = dayFortune(s, male, DateTime(2026, 1, 1).add(Duration(days: d)));
+          final g = tenGodGroup(s.me, f.pillar.gan);
+          for (final a in f.areas) {
+            final base = a.area == Area.love ? (male ? loveBaseMale : loveBaseFemale)[g] : areaBase[a.area]![g];
+            if (base >= 75 && a.score < 75) expect(a.text, contains('다만'), reason: '${a.area.ko} ${a.score} ${a.text}');
+          }
+        }
+      }
+    });
+
+    test('행운 음식·물건은 부족한 오행, 조심할 것은 넘치는 오행에서 고른다', () {
+      const weakWords = [['샐러드', '녹차', '시금치', '청포도', '초록', '나무', '식물'], ['토마토', '딸기', '떡볶이', '커피', '빨간', '향초', '선글라스'], ['고구마', '단호박', '꿀떡', '된장', '노란', '도자기', '다이어리'], ['배', '우유', '두부', '흰', '은반지', '금속'], ['미역국', '블루베리', '검은콩', '보리차', '텀블러', '남색', '유리']];
+      for (final (s, male) in people) {
+        final f = dayFortune(s, male, DateTime(2026, 12, 23));
+        for (final l in f.lucky) {
+          expect(weakWords[s.weakElem].any(l.contains), isTrue, reason: '부족 ${elemKo[s.weakElem]} → $l');
+        }
+      }
+    });
+
+    test('행운 색·방향·숫자는 부족한 오행의 전통 대응(목=초록·동·3,8 …)', () {
+      const color = ['초록색', '빨간색', '노란색', '흰색', '남색'], dir = ['동쪽', '남쪽', '가운데', '서쪽', '북쪽'];
+      const nums = [[3, 8], [2, 7], [5, 10], [4, 9], [1, 6]];
+      for (final (s, male) in people) {
+        final f = todayFortune(s, DateTime(2026, 12, 23), male);
+        expect(f.color, color[s.weakElem]);
+        expect(f.direction, dir[s.weakElem]);
+        expect(nums[s.weakElem], contains(f.number));
+      }
+    });
+  });
+
+  group('궁합 규칙', () {
+    // 원하는 일주·띠를 가진 날짜를 찾는다(천간·지지 음양이 같아야 일주가 있다)
+    final cache = <String, Saju>{};
+    Saju byDay(int gan, int zhi, int yearZhi) {
+      assert(gan % 2 == zhi % 2);
+      return cache.putIfAbsent('$gan$zhi$yearZhi', () {
+        for (var d = DateTime(1984, 3, 1); d.year < 2030; d = d.add(const Duration(days: 1))) {
+          final s = Saju.of(Profile('x', true, d, false));
+          if (s.me == gan && s.day.zhi == zhi && s.pillars[0]!.zhi == yearZhi) return s;
+        }
+        throw StateError('없음');
+      });
+    }
+
+    // 규칙표대로 기대 점수: 60 + 일간 + 일지 + 띠 + 부족 오행 보완
+    int expected(Saju a, Saju b) {
+      var v = 60;
+      final d = (ganElem(b.me) - ganElem(a.me) + 5) % 5;
+      v += (a.me - b.me).abs() == 5 ? 18 : d == 0 ? 6 : (d == 1 || d == 4) ? 10 : -8;
+      v += isHarmony(a.day.zhi, b.day.zhi) ? 12 : isClash(a.day.zhi, b.day.zhi) ? -12 : 0;
+      final p = a.pillars[0]!.zhi, q = b.pillars[0]!.zhi;
+      v += (p != q && p % 4 == q % 4) ? 8 : isClash(p, q) ? -8 : 0;
+      if (b.elemCount[a.weakElem] >= 2) v += 4;
+      if (a.elemCount[b.weakElem] >= 2) v += 4;
+      return v.clamp(30, 99);
+    }
+
+    test('천간합 5쌍(甲己 乙庚 丙辛 丁壬 戊癸)은 모두 합으로 본다', () {
+      for (var a = 0; a < 5; a++) {
+        final me = byDay(a, a % 2 == 0 ? 2 : 3, 6), you = byDay(a + 5, (a + 5) % 2 == 0 ? 0 : 1, 6);
+        expect(compat(me, you).lines.first, contains('천간합'));
+      }
+    });
+
+    test('일간 관계 분류(합·상생·비화·상극)와 점수가 규칙표와 정확히 같다', () {
+      final me = byDay(0, 2, 6); // 갑인일, 말띠
+      final cases = {'천간합': byDay(5, 1, 6), '상생': byDay(2, 0, 6), '같은': byDay(0, 0, 6), '상극': byDay(4, 0, 6)};
+      cases.forEach((word, o) {
+        final c = compat(me, o);
+        expect(c.lines.first, contains(word));
+        expect(c.score, expected(me, o), reason: word);
+      });
+    });
+
+    test('일지 육합(寅亥)·충(寅申), 띠 삼합(寅午)·충(子午)도 규칙표대로', () {
+      final me = byDay(0, 2, 6);
+      for (final o in [byDay(3, 11, 6), byDay(2, 8, 6), byDay(2, 2, 2), byDay(2, 2, 0)]) {
+        expect(compat(me, o).score, expected(me, o));
+      }
+      expect(compat(me, byDay(3, 11, 6)).lines.join(), contains('육합'));
+      expect(compat(me, byDay(2, 8, 6)).lines.join(), contains('일지가 충'));
+      expect(compat(me, byDay(2, 2, 2)).lines.join(), contains('삼합'));
+      expect(compat(me, byDay(2, 2, 0)).lines.join(), contains('충이라 의견'));
+    });
+  });
+
+  group('분포 — 1년 동안 한쪽으로 쏠리지 않는지', () {
+    test('총운 신남(78↑)·시무룩(62↓)이 각각 5~20%, 분야마다 높음·보통·낮음이 모두 나온다', () {
+      var n = 0, hi = 0, lo = 0;
+      final tiers = {for (final a in Area.values) a: <int>{}};
+      for (final (s, male) in people) {
+        for (var d = 0; d < 365; d++) {
+          final f = dayFortune(s, male, DateTime(2026, 1, 1).add(Duration(days: d)));
+          n++;
+          if (f.total >= 78) hi++;
+          if (f.total <= 62) lo++;
+          for (final a in f.areas) {
+            tiers[a.area]!.add(a.score >= 75 ? 0 : a.score >= 55 ? 1 : 2);
+          }
+        }
+      }
+      expect(hi / n, inInclusiveRange(0.05, 0.20));
+      expect(lo / n, inInclusiveRange(0.05, 0.20));
+      for (final a in Area.values) {
+        expect(tiers[a], {0, 1, 2}, reason: a.ko);
+      }
+    });
+
+    test('달력 점수 = 그날 운세 총운, 한 달에 좋은 날이 너무 많거나 없지 않다', () {
+      for (final (s, male) in people) {
+        final days = [for (var d = 1; d <= 31; d++) DateTime(2026, 12, d)];
+        for (final d in days) {
+          expect(dayScore(s, male, d), dayFortune(s, male, d).total);
+        }
+        final good = days.where((d) => dayScore(s, male, d) >= 78).length;
+        expect(good, lessThanOrEqualTo(12));
+      }
+    });
+  });
+}
