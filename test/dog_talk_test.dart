@@ -1,8 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:unse_watdaeng/main.dart';
 
 void main() {
+  // 눌러 본 적 없는 상태가 필요해서 맨 먼저 돈다
+  testWidgets('"톡 눌러보세요"는 한 번 누르면 다음 화면부터 안 나온다(온보딩은 늘 보임)', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    Future<void> open({bool keep = false}) async {
+      await tester.pumpWidget(MaterialApp(home: Scaffold(body: DogTalk(key: UniqueKey(), dog: dogs[0], lines: const ['가'], keepHint: keep))));
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    // 줄바꿈용 숨은 글자(U+2060)를 빼고 찾는다
+    final hint = find.byWidgetPredicate((w) => w is Text && (w.data ?? '').replaceAll('\u2060', '').contains('톡 눌러보세요'));
+    await open();
+    expect(hint, findsOneWidget);
+    await tester.tap(find.byType(LivelyDog));
+    await tester.pump(const Duration(seconds: 1));
+    expect((await SharedPreferences.getInstance()).getBool('petted'), true);
+    await open();
+    expect(hint, findsNothing);
+    await open(keep: true);
+    expect(hint, findsOneWidget);
+  });
+
   testWidgets('강아지를 누르면 다음 대사로 넘어가고 끝나면 처음으로 돈다', (tester) async {
     final d = dogs[0];
     await tester.pumpWidget(MaterialApp(home: Scaffold(body: DogTalk(dog: d, lines: const ['첫째', '둘째']))));
