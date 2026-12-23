@@ -23,7 +23,7 @@ String? bannerUnitId({bool test = _testAds}) => switch (defaultTargetPlatform) {
 };
 
 /// 탭바 바로 위에 고정된 표준 배너(320×50). 세 탭이 하나를 같이 쓴다.
-/// 불러오는 동안에도 자리를 잡아 두어 화면이 밀리지 않고(잘못 누름 방지), 못 불러오면 자리를 없앤다.
+/// 불러오는 동안에도 자리를 잡아 두어 화면이 밀리지 않고(잘못 누름 방지), 못 불러오면 자리를 없애고 먹선만 둔다.
 class BottomBanner extends StatefulWidget {
   const BottomBanner({super.key});
 
@@ -85,7 +85,7 @@ class _BottomBannerState extends State<BottomBanner> {
 
   @override
   Widget build(BuildContext context) {
-    if (_failed) return const SizedBox.shrink();
+    if (_failed) return const Divider(); // 광고가 없으면 탭바 위에 먹선만
     return Padding(
       // 탭을 누르려다 광고를 누르지 않게 조금 띄운다
       padding: const EdgeInsets.symmetric(vertical: 4),
