@@ -88,4 +88,17 @@ void main() {
     await settle(t);
     expect(find.text('둘 사이 풀이'), findsOneWidget);
   });
+
+  testWidgets('내 사주 탭 맨 아래에 개인정보 처리방침 링크가 있다', (t) async {
+    SharedPreferences.setMockInitialValues({
+      'dog': 0,
+      'profile': jsonEncode({'name': '민영', 'male': false, 'birth': '1995-05-05T08:30:00.000', 'timeKnown': true}),
+    });
+    await t.pumpWidget(const UnseWatdaengApp());
+    await settle(t);
+    await t.tap(find.text('내 사주'));
+    await settle(t);
+    await t.scrollUntilVisible(find.text('개인정보 처리방침'), 200);
+    expect(find.widgetWithText(TextButton, '개인정보 처리방침'), findsOneWidget);
+  });
 }
