@@ -177,6 +177,9 @@ void main() {
           }
           await tap(find.text('궁합 보기'));
           await check('궁합 입력');
+          await tap(find.text('음력'));
+          await tap(find.byType(SwitchListTile));
+          await check('궁합 입력 음력·시간');
           await t.enterText(
             find.byType(TextField),
             scale < 2 ? '궁합보는사람' : '궁합이는',

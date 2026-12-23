@@ -125,8 +125,8 @@ Fortune todayFortune(Saju s, DateTime now, [bool male = false]) {
     _general[g][seed % 2],
     _money[g],
     _love[g],
-    clash ? '오늘은 일지와 일진이 부딪히는 날이에요. 이동·계약은 한 번 더 확인하고, 말은 천천히 해요.'
-        : harmony ? '오늘은 일지와 일진이 손잡는 날이에요. 미뤄둔 연락이나 부탁을 꺼내기 좋아요.'
+    clash ? '오늘은 나와 부딪히는 기운이 도는 날이에요. 이동·계약은 한 번 더 확인하고, 말은 천천히 해요.'
+        : harmony ? '오늘은 나와 손잡는 기운이 도는 날이에요. 미뤄둔 연락이나 부탁을 꺼내기 좋아요.'
         : _advice[g],
     _color[w],
     _direction[w],
@@ -312,9 +312,9 @@ PeriodFortune fortuneFor(Saju s, bool male, Pillar p, String label, int seed) {
         final base = a == Area.love ? (male ? loveBaseMale : loveBaseFemale)[g] : areaBase[a]![g];
         final tone = base >= 75 ? 0 : base >= 55 ? 1 : 2;
         if (tier > tone) {
-          text += clash ? ' 다만 내 일지와 부딪히는 기운이라 기대보다 더디게 풀려요.' : ' 다만 기운이 조금 약해서 욕심은 덜어 두는 게 좋아요.';
+          text += clash ? ' 다만 나와 부딪히는 기운이라 기대보다 더디게 풀려요.' : ' 다만 기운이 조금 약해서 욕심은 덜어 두는 게 좋아요.';
         } else if (tier < tone && harmony) {
-          text += ' 내 일지와 손잡는 기운이라 생각보다 수월하게 풀려요.';
+          text += ' 나와 손잡는 기운이라 생각보다 수월하게 풀려요.';
         }
         return AreaFortune(a, score, _summary[a.index][tier], text);
       }()
@@ -436,9 +436,12 @@ enum Relation {
 class Compat {
   final int score;
 
+  /// 공유하고 싶어지는 별명. 일간 관계로 정하고, 점수가 낮으면(60 미만) 솔직하게 바꾼다
+  final String title;
+
   /// (무엇을 봤는지, 풀이). 첫 줄이 가장 중요한 풀이.
   final List<(String, String)> parts;
-  Compat(this.score, this.parts);
+  Compat(this.score, this.title, this.parts);
   List<String> get lines => [for (final (_, text) in parts) text];
 }
 
@@ -504,6 +507,13 @@ const _compatPlace = {
   ],
 };
 
+/// 별명: [같은 오행, 상생, 상극, 천간합, 60점 미만]. 두 사람을 바꿔 봐도 같다
+const _compatTitle = {
+  Relation.lover: ['닮은꼴 커플', '아낌없이 주는 커플', '밀당 커플', '자석 커플', '티격태격 커플'],
+  Relation.friend: ['영혼의 단짝', '챙겨 주는 단짝', '할 말 하는 단짝', '수다 폭발 단짝', '티격태격 단짝'],
+  Relation.coworker: ['선의의 라이벌', '끌어 주는 콤비', '빈틈없는 콤비', '손발 척척 콤비', '서로 배우는 콤비'],
+};
+
 /// 두 사람을 바꿔 봐도 점수는 같다.
 Compat compat(Saju me, Saju other, Relation rel, {required bool male, required bool otherMale}) {
   var v = 60;
@@ -515,6 +525,7 @@ Compat compat(Saju me, Saju other, Relation rel, {required bool male, required b
   final ctrl = g == 2 || g == 3;
   final gan = _compatGan[rel]!;
   var text = _compatText[rel]![hap ? 5 : g];
+  var title = _compatTitle[rel]![hap ? 3 : ctrl ? 2 : g == 0 ? 0 : 1];
   if (hap) {
     v += gan[3];
   } else if (rel == Relation.lover && ctrl) {
@@ -522,7 +533,10 @@ Compat compat(Saju me, Saju other, Relation rel, {required bool male, required b
     if (male != otherMale) {
       final spouse = g == (male ? 2 : 3);
       v += spouse ? 12 : gan[2];
-      if (spouse) text = '내 사주에서 연인 별에 해당하는 사람이에요. 서로 끌리기 쉬워요.';
+      if (spouse) {
+        text = '내 사주에서 연인 별에 해당하는 사람이에요. 서로 끌리기 쉬워요.';
+        title = '심쿵 커플';
+      }
     }
   } else {
     v += gan[ctrl ? 2 : g == 0 ? 0 : 1];
@@ -572,5 +586,6 @@ Compat compat(Saju me, Saju other, Relation rel, {required bool male, required b
           : '상대에게 부족한 ${elemKo[other.weakElem]} 기운을 내가 채워 줘요.',
     ));
   }
-  return Compat(v.clamp(30, 99), parts);
+  if (v < 60) title = _compatTitle[rel]!.last;
+  return Compat(v.clamp(30, 99), title, parts);
 }
