@@ -118,7 +118,7 @@ void main() {
         for (final dog in [0, 2]) {
           SharedPreferences.setMockInitialValues({
             'dog': dog,
-            if (dog == 2) 'evening': 21, // 저녁 알림을 켠 모습도 본다
+            if (dog == 2) 'nightNote': true, // 밤 알림을 켠 모습도 본다
             'profile': jsonEncode({
               'name': '운세보는사람',
               'male': false,
