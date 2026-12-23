@@ -2398,6 +2398,13 @@ class _SajuTab extends StatelessWidget {
   });
   @override
   Widget build(BuildContext context) {
+    final b = profile.birth;
+    final born = [
+      '${b.year}년',
+      '${b.month}월',
+      '${b.day}일',
+      profile.timeKnown ? TimeOfDay.fromDateTime(b).format(context) : '모름',
+    ];
     final (nature, trait) = dayMaster[saju.me];
     return ListView(
       padding: const EdgeInsets.fromLTRB(24, 24, 24, 48),
@@ -2444,7 +2451,7 @@ class _SajuTab extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 4),
-                    Text('${elemKo[e][0]} ${saju.elemCount[e]}', style: _soft),
+                    Text('${elemKo[e]} ${saju.elemCount[e]}', style: _soft),
                   ],
                 ),
             ],
@@ -2457,7 +2464,7 @@ class _SajuTab extends StatelessWidget {
             children: [
               for (final (i, label) in ['해', '달', '날', '시간'].indexed) ...[
                 if (i > 0) const SizedBox(width: 8),
-                _PillarBox(label, saju.pillars[i]),
+                _PillarBox(label, born[i], saju.pillars[i]),
               ],
             ],
           ),
@@ -2469,7 +2476,7 @@ class _SajuTab extends StatelessWidget {
   }
 }
 
-/// 많은·부족한 기운 한 칸. 쉬운 말(불)을 크게, 원래 이름(화)은 작게.
+/// 많은·부족한 기운 한 칸. 쉬운 말(불)을 크게.
 class _Power extends StatelessWidget {
   final String label;
   final int elem;
@@ -2487,8 +2494,7 @@ class _Power extends StatelessWidget {
         children: [
           FitLine(label, style: const TextStyle(fontSize: 14, color: _ink)),
           const SizedBox(height: 4),
-          FitLine(elemEasy[elem], style: _serif(40)),
-          Text(elemKo[elem], style: _soft),
+          FitLine(elemKo[elem], style: _serif(40)),
         ],
       ),
     ),
@@ -2664,9 +2670,9 @@ class _PrivacyLink extends StatelessWidget {
 
 /// 사주 기둥 하나: 천간과 지지를 위아래로 붙여 한 기둥으로 보이게 한다.
 class _PillarBox extends StatelessWidget {
-  final String label;
+  final String label, born; // born: 입력한 생일의 해당 부분(1995년)
   final Pillar? p; // 태어난 시간을 모르면 null
-  const _PillarBox(this.label, this.p);
+  const _PillarBox(this.label, this.born, this.p);
 
   // 읽는 법 대신 쉬운 오행 이름을 적어 칸 색의 뜻을 알 수 있게
   Widget _cell(String hanja, int? elem) => Container(
@@ -2677,7 +2683,7 @@ class _PillarBox extends StatelessWidget {
       children: [
         Text(hanja, style: _serif(20)),
         Text(
-          elem == null ? '모름' : elemEasy[elem],
+          elem == null ? '모름' : elemKo[elem],
           style: const TextStyle(fontSize: 12, color: _inkSoft),
         ),
       ],
@@ -2688,7 +2694,11 @@ class _PillarBox extends StatelessWidget {
   Widget build(BuildContext context) => Expanded(
     child: Column(
       children: [
-        Text(label, style: const TextStyle(fontSize: 12, color: _inkSoft)),
+        Text(label, style: const TextStyle(fontSize: 14)),
+        FitLine(
+          '($born)',
+          style: const TextStyle(fontSize: 12, color: _inkSoft),
+        ),
         const SizedBox(height: 8),
         Container(
           clipBehavior: Clip.antiAlias,

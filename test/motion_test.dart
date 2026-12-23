@@ -59,6 +59,9 @@ void main() {
     await t.tap(find.text('내 사주'));
     await t.pump(const Duration(seconds: 1));
     expect(find.text('모름'), findsNWidgets(2));
+    for (final s in ['(1995년)', '(5월)', '(5일)', '(모름)']) {
+      expect(find.text(s), findsOneWidget);
+    }
     final boxes = [
       for (final label in ['해', '달', '날', '시간'])
         t.getSize(find.descendant(
