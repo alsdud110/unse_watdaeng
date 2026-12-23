@@ -44,3 +44,17 @@ class FlowText extends StatelessWidget {
     semanticsLabel: text,
   );
 }
+
+/// 한 줄이어야 하는 짧은 제목·라벨. 폭이 모자라면 줄을 바꾸지 않고 글자를 줄인다.
+class FitLine extends StatelessWidget {
+  final String text;
+  final TextStyle? style;
+  const FitLine(this.text, {super.key, this.style});
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+    fit: BoxFit.scaleDown,
+    alignment: Alignment.centerLeft,
+    child: Text(text, style: style, maxLines: 1, softWrap: false),
+  );
+}

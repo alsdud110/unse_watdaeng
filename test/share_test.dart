@@ -65,4 +65,17 @@ void main() {
     expect(find.text('궁합 카드'), findsOneWidget);
     expect(seen('민영 × 지훈'), findsOneWidget);
   });
+
+  testWidgets('상대 이름을 안 쓰면 "그 사람과는"(님을 붙이지 않는다)', (t) async {
+    await t.pumpWidget(const UnseWatdaengApp());
+    await settle(t);
+    await t.tap(find.text('운세 모음'));
+    await settle(t);
+    await t.scrollUntilVisible(find.text('궁합 보기'), 300);
+    await t.tap(find.text('궁합 보기'));
+    await settle(t);
+    await t.tap(find.widgetWithText(FilledButton, '궁합 보기'));
+    await settle(t);
+    expect(seen('그 사람과는'), findsOneWidget);
+  });
 }
