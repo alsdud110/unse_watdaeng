@@ -13,6 +13,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'line_break.dart';
 import 'saju.dart';
 import 'store_links.dart';
 
@@ -34,7 +35,8 @@ class Dog {
     this.beatMs,
     this.taps,
   );
-  String say(String text) => '$prefix$text $suffix';
+  // 말버릇("멍.")만 다음 줄에 혼자 남지 않게 줄바꿈 없는 공백으로 붙인다
+  String say(String text) => '$prefix$text\u00A0$suffix';
 }
 
 const dogs = [
@@ -183,15 +185,17 @@ class UnseWatdaengApp extends StatelessWidget {
           shape: const RoundedRectangleBorder(borderRadius: _corner),
         ),
       ),
-      inputDecorationTheme: const InputDecorationTheme(
-        enabledBorder: UnderlineInputBorder(
+      inputDecorationTheme: InputDecorationTheme(
+        enabledBorder: const UnderlineInputBorder(
           borderSide: BorderSide(color: _rule),
         ),
-        focusedBorder: UnderlineInputBorder(
+        focusedBorder: const UnderlineInputBorder(
           borderSide: BorderSide(color: _ink, width: 2),
         ),
-        labelStyle: TextStyle(color: _inkSoft),
-        floatingLabelStyle: TextStyle(color: _ink),
+        // 입력한 글자와 헷갈리지 않게 연하게
+        hintStyle: _serif(24, color: _inkSoft.withValues(alpha: 0.45)),
+        labelStyle: const TextStyle(color: _inkSoft),
+        floatingLabelStyle: const TextStyle(color: _ink),
       ),
       checkboxTheme: CheckboxThemeData(
         fillColor: WidgetStateProperty.resolveWith(
@@ -542,6 +546,7 @@ class _SpeechBubbleState extends State<SpeechBubble>
   @override
   Widget build(BuildContext context) {
     const style = TextStyle(fontSize: 16, height: 1.5, color: _ink);
+    final text = widget.text.keepAll;
     return TweenAnimationBuilder<double>(
       key: ValueKey(widget.text),
       tween: Tween(begin: 0.85, end: 1),
@@ -556,19 +561,20 @@ class _SpeechBubbleState extends State<SpeechBubble>
         AnimatedBuilder(
           animation: type,
           builder: (context, _) {
-            final n = (widget.text.length * type.value).round();
+            final n = (text.length * type.value).round();
             return Text.rich(
               TextSpan(
                 style: style,
                 children: [
-                  TextSpan(text: widget.text.substring(0, n)),
+                  TextSpan(text: text.substring(0, n)),
                   TextSpan(
-                    text: widget.text.substring(n),
+                    text: text.substring(n),
                     style: const TextStyle(color: Colors.transparent),
                   ),
                 ],
               ),
               semanticsLabel: widget.text,
+              textWidthBasis: TextWidthBasis.longestLine,
             );
           },
         ),
@@ -663,7 +669,7 @@ class _DogTalkState extends State<DogTalk> {
         mood: widget.mood,
         onTap: () => setState(() => i++),
       ),
-      const Text(
+      const FlowText(
         '강아지를 톡 눌러보세요',
         style: TextStyle(fontSize: 12, color: _inkSoft),
       ),
@@ -728,7 +734,7 @@ class _DogSelectPageState extends State<DogSelectPage> {
                       ),
                     Text('운세왔댕', style: _serif(40)),
                     const SizedBox(height: 4),
-                    const Text(
+                    const FlowText(
                       '오늘은 누구한테 사주를 볼까요?',
                       style: TextStyle(fontSize: 16, color: _inkSoft),
                     ),
@@ -763,8 +769,7 @@ class _DogSelectPageState extends State<DogSelectPage> {
                             children: [
                               Text(d.name, style: _serif(28)),
                               const SizedBox(width: 8),
-                              Text(d.breed, style: _soft),
-                              const Spacer(),
+                              Expanded(child: FlowText(d.breed, style: _soft)),
                               Text(
                                 '${i + 1} / ${dogs.length}',
                                 style: _serif(14, color: _inkSoft),
@@ -797,9 +802,11 @@ class _DogSelectPageState extends State<DogSelectPage> {
                         color: i == page ? _ink : _rule,
                       ),
                     const SizedBox(width: 12),
-                    const Text(
-                      '옆으로 넘겨서 다른 친구도 만나보세요',
-                      style: TextStyle(fontSize: 12, color: _inkSoft),
+                    const Expanded(
+                      child: FlowText(
+                        '옆으로 넘겨서 다른 친구도 만나보세요',
+                        style: TextStyle(fontSize: 12, color: _inkSoft),
+                      ),
                     ),
                   ],
                 ),
@@ -853,7 +860,8 @@ class _ProfilePageState extends State<ProfilePage> {
       '${lunar ? '음력 ' : ''}${date.year}년 ${date.month}월 ${date.day}일${lunar && leap ? '(윤달)' : ''}';
 
   void _snack(String m) =>
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(m)));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: FlowText(m)));
 
   void _next() {
     if (step == 0 && _n.isEmpty) return _snack('이름(별명)을 알려주세요');
@@ -916,7 +924,7 @@ class _ProfilePageState extends State<ProfilePage> {
         autofocus: p == null,
         textAlign: TextAlign.center,
         style: _serif(24),
-        decoration: const InputDecoration(hintText: '예: 민영'),
+        decoration: const InputDecoration(hintText: '이름 또는 별명'),
         onSubmitted: (_) => _next(),
       ),
       const SizedBox(height: 24),
@@ -1058,7 +1066,7 @@ class _Choice extends StatelessWidget {
       ? FilledButton(
           onPressed: onTap,
           style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(64)),
-          child: Text(label),
+          child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
         )
       : OutlinedButton(
           onPressed: onTap,
@@ -1069,7 +1077,7 @@ class _Choice extends StatelessWidget {
             shape: const RoundedRectangleBorder(borderRadius: _corner),
             textStyle: const TextStyle(fontFamily: 'GowunDodum', fontSize: 16),
           ),
-          child: Text(label),
+          child: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
         );
 }
 
@@ -1262,7 +1270,10 @@ class _TodayTabState extends State<_TodayTab> {
           FilledButton.icon(
             onPressed: () => openTodayShare(context, dog, profile, saju, now),
             icon: const Icon(Icons.ios_share),
-            label: Text('${dog.name} 카드로 자랑하기'),
+            label: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text('${dog.name} 카드로 자랑하기'),
+            ),
           ),
         ],
       ],
@@ -1298,12 +1309,12 @@ class _FortuneBody extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(caption, style: _soft),
+                FlowText(caption, style: _soft),
                 const SizedBox(height: 4),
-                Text(headline, style: _serif(28)),
+                FlowText(headline, style: _serif(28)),
                 if (pf.harmony || pf.clash) ...[
                   const SizedBox(height: 4),
-                  Text(
+                  FlowText(
                     pf.harmony ? '내 일지와 손잡는 기운' : '내 일지와 부딪히는 기운',
                     style: TextStyle(
                       fontSize: 12,
@@ -1318,7 +1329,7 @@ class _FortuneBody extends StatelessWidget {
       ),
       if (intro != null) ...[
         const SizedBox(height: 16),
-        Text(intro!, style: const TextStyle(fontSize: 16, height: 1.6)),
+        FlowText(intro!, style: const TextStyle(fontSize: 16, height: 1.6)),
       ],
       _Section('분야별 운세', [for (final a in pf.areas) _AreaRow(a)]),
       _Section('행운 챙기기', [
@@ -1341,7 +1352,7 @@ class _FortuneBody extends StatelessWidget {
               child: Text('조심할 것', style: _serif(14, color: _seal)),
             ),
             Expanded(
-              child: Text(
+              child: FlowText(
                 pf.caution,
                 style: const TextStyle(fontSize: 16, height: 1.5),
               ),
@@ -1350,7 +1361,7 @@ class _FortuneBody extends StatelessWidget {
         ),
         if (weak != null) ...[
           const SizedBox(height: 12),
-          Text('부족한 ${elemKo[weak!]} 기운을 채워 주는 것들이에요', style: _soft),
+          FlowText('부족한 ${elemKo[weak!]} 기운을 채워 주는 것들이에요', style: _soft),
         ],
       ]),
       const _Footnote(),
@@ -1389,7 +1400,7 @@ class _AreaRowState extends State<_AreaRow> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(widget.label ?? '${a.area.ko}운', style: _serif(16)),
-                      Text(a.summary, style: _soft),
+                      FlowText(a.summary, style: _soft),
                     ],
                   ),
                 ),
@@ -1418,7 +1429,7 @@ class _AreaRowState extends State<_AreaRow> {
               child: open
                   ? Padding(
                       padding: const EdgeInsets.only(top: 12),
-                      child: Text(
+                      child: FlowText(
                         a.text,
                         style: const TextStyle(fontSize: 16, height: 1.6),
                       ),
@@ -1479,7 +1490,7 @@ class _MoreTab extends StatelessWidget {
       children: [
         Text('무엇이 궁금해요?', style: _serif(28)),
         const SizedBox(height: 4),
-        Text('${dog.name}가 더 자세히 봐줄게요.', style: _soft),
+        FlowText('${dog.name}가 더 자세히 봐줄게요.', style: _soft),
         _Section('기간별 운세', [
           _MenuRow(
             _luckIcon,
@@ -1600,7 +1611,7 @@ class _MenuRow extends StatelessWidget {
                     ],
                   ],
                 ),
-                Text(sub, style: _soft),
+                FlowText(sub, style: _soft),
               ],
             ),
           ),
@@ -1869,7 +1880,7 @@ class _CalendarPageState extends State<_CalendarPage> {
             ],
           ),
           const SizedBox(height: 16),
-          const Text(
+          const FlowText(
             '빨간 칸은 $goodScore점 이상, 운이 좋은 날이에요. 날짜를 누르면 그날 운세를 볼 수 있어요.',
             style: _soft,
           ),
@@ -1903,15 +1914,19 @@ class _CalendarPageState extends State<_CalendarPage> {
           ),
           borderRadius: _corner,
         ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              '${d.day}',
-              style: TextStyle(fontSize: 14, color: good ? _seal : _ink),
-            ),
-            Text('$s', style: _serif(11, color: good ? _seal : _inkSoft)),
-          ],
+        // 글자를 크게 쓰는 폰에서도 칸을 넘치지 않게 줄인다
+        alignment: Alignment.center,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Column(
+            children: [
+              Text(
+                '${d.day}',
+                style: TextStyle(fontSize: 14, color: good ? _seal : _ink),
+              ),
+              Text('$s', style: _serif(11, color: good ? _seal : _inkSoft)),
+            ],
+          ),
         ),
       ),
     );
@@ -1964,7 +1979,7 @@ class _CompatPageState extends State<_CompatPage> {
             ),
             headline: compatLabel(r.score),
             score: r.score,
-            middle: Text(
+            middle: FlowText(
               r.lines.first,
               textAlign: TextAlign.center,
               maxLines: 2,
@@ -2054,9 +2069,9 @@ class _CompatPageState extends State<_CompatPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('나와 $_who', style: _soft),
+                      FlowText('나와 $_who', style: _soft),
                       const SizedBox(height: 4),
-                      Text(compatLabel(r.score), style: _serif(24)),
+                      FlowText(compatLabel(r.score), style: _serif(24)),
                     ],
                   ),
                 ),
@@ -2066,7 +2081,7 @@ class _CompatPageState extends State<_CompatPage> {
               for (final l in r.lines)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 8),
-                  child: Text(
+                  child: FlowText(
                     l,
                     style: const TextStyle(fontSize: 16, height: 1.6),
                   ),
@@ -2111,9 +2126,9 @@ class _SajuTab extends StatelessWidget {
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(24, 24, 24, 48),
     children: [
-      Text('${profile.name}의 사주팔자', style: _serif(28)),
+      FlowText('${profile.name}의 사주팔자', style: _serif(28)),
       const SizedBox(height: 4),
-      Text(
+      FlowText(
         '${ddi[saju.pillars[0]!.zhi]}띠 · 일간 ${ganKo[saju.me]}${elemKo[ganElem(saju.me)]}',
         style: _soft,
       ),
@@ -2155,13 +2170,13 @@ class _SajuTab extends StatelessWidget {
             ),
           ),
         const SizedBox(height: 8),
-        Text(
+        FlowText(
           '많은 기운 ${elemKo[saju.strongElem]} · 부족한 기운 ${elemKo[saju.weakElem]}',
           style: _soft,
         ),
       ]),
       _Section('타고난 성격', [
-        Text(
+        FlowText(
           dog.say(dayMasterText[saju.me]),
           style: const TextStyle(fontSize: 16, height: 1.6),
         ),
@@ -2258,7 +2273,7 @@ class _Lucky extends StatelessWidget {
       children: [
         Text(label, style: const TextStyle(fontSize: 12, color: _inkSoft)),
         const SizedBox(height: 4),
-        Text(value, style: _serif(20)),
+        FlowText(value, style: _serif(20)),
       ],
     ),
   );
@@ -2269,7 +2284,7 @@ class _Footnote extends StatelessWidget {
   @override
   Widget build(BuildContext context) => const Padding(
     padding: EdgeInsets.only(top: 32),
-    child: Text(
+    child: FlowText(
       '재미로 보는 운세예요. 중요한 결정은 스스로!',
       style: TextStyle(fontSize: 12, color: _inkSoft),
     ),
@@ -2292,7 +2307,7 @@ class _PrivacyLink extends StatelessWidget {
     }
     if (!ok && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('페이지를 열지 못했어요. 인터넷 연결을 확인해 주세요')),
+        const SnackBar(content: FlowText('페이지를 열지 못했어요. 인터넷 연결을 확인해 주세요')),
       );
     }
   }
@@ -2421,7 +2436,7 @@ class _ShareCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     _Bubble(
-                      Text(
+                      FlowText(
                         bubble,
                         textAlign: TextAlign.center,
                         style: const TextStyle(
@@ -2457,7 +2472,7 @@ class _ShareCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Text(headline, style: _serif(22)),
+          FlowText(headline, style: _serif(22)),
           const SizedBox(height: 8),
           middle,
           const SizedBox(height: 12),
@@ -2473,7 +2488,7 @@ class _ShareCard extends StatelessWidget {
                 ),
               const SizedBox(width: 12),
               const Expanded(
-                child: Text(
+                child: FlowText(
                   '다섯 강아지 중 하나가\n내 운세를 봐줘요',
                   style: TextStyle(fontSize: 11, height: 1.3, color: _inkSoft),
                 ),
@@ -2523,7 +2538,7 @@ class _SharePageState extends State<_SharePage> {
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('카드를 공유하지 못했어요. 다시 해 볼까요?')),
+          const SnackBar(content: FlowText('카드를 공유하지 못했어요. 다시 해 볼까요?')),
         );
       }
     } finally {
@@ -2572,7 +2587,7 @@ class _SharePageState extends State<_SharePage> {
           ),
         ),
         const SizedBox(height: 12),
-        const Text(
+        const FlowText(
           '생일은 카드에 들어가지 않아요.',
           textAlign: TextAlign.center,
           style: _soft,
