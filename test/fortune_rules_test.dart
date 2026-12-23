@@ -330,9 +330,12 @@ void main() {
           for (final bm in [true, false]) {
             for (final a in crowd) {
               for (final b in crowd) {
-                final s = compat(a, b, r, male: am, otherMale: bm).score;
+                final c = compat(a, b, r, male: am, otherMale: bm), s = c.score;
                 expect(s, expected(a, b, r, am, bm), reason: '$r $am $bm');
-                expect(compat(b, a, r, male: bm, otherMale: am).score, s);
+                final back = compat(b, a, r, male: bm, otherMale: am);
+                expect((back.score, back.title), (s, c.title));
+                // 낮은 점수에 좋은 별명이 붙지 않는다
+                expect(RegExp('티격태격|서로 배우는').hasMatch(c.title), s < 60);
               }
             }
           }
