@@ -37,9 +37,9 @@ footer{border-top:1px solid #D9CEBF;margin-top:50px;padding-top:20px;color:#7565
 <p><strong>서비스:</strong> 운세왔댕 (강아지가 봐주는 오늘의 운세 앱)<br>
 <strong>운영:</strong> 황민영 (개인 개발자)<br>
 <strong>문의:</strong> <a href="mailto:alsdudlove010@gmail.com">alsdudlove010@gmail.com</a><br>
-<strong>시행일:</strong> 2026년 12월 23일</p>
+<strong>시행일:</strong> 2026년 12월 23일 (배너 광고 추가)</p>
 
-<p class="note">운세왔댕은 입력한 정보를 운영자에게 보내지 않습니다. 회원가입과 운영자 서버가 없고, 운세는 모두 이용자의 기기 안에서 계산합니다. 광고와 이용 분석 도구도 없습니다.</p>
+<p class="note">운세왔댕은 입력한 정보를 운영자에게 보내지 않습니다. 회원가입과 운영자 서버가 없고, 운세는 모두 이용자의 기기 안에서 계산합니다. 화면 위쪽에 Google AdMob 배너 광고가 있으며, 광고를 위해 Google이 처리하는 정보는 아래에 적었습니다. 이름과 생일 같은 입력 정보는 광고에 쓰지 않습니다.</p>
 
 <h2>1. 앱이 다루는 정보</h2>
 <div class="wrap"><table>
@@ -47,16 +47,18 @@ footer{border-top:1px solid #D9CEBF;margin-top:50px;padding-top:20px;color:#7565
 <tr><td>내 정보</td><td>이름(별명 가능), 성별, 생일(양력·음력, 윤달 여부), 태어난 시간(모르면 생략)</td><td>이용자의 기기 안에 저장</td></tr>
 <tr><td>앱 설정</td><td>고른 강아지, 내일 운세 알림을 켰는지</td><td>이용자의 기기 안에 저장</td></tr>
 <tr><td>궁합 상대 정보</td><td>상대의 이름(선택), 성별, 생일, 태어난 시간(선택), 나와의 관계(애인·친구·직장 동료)</td><td>저장하지 않음. 궁합 화면을 닫으면 사라짐</td></tr>
+<tr><td>광고</td><td>광고 식별자(Android 광고 ID 등), IP 주소(대략적인 위치를 추정할 수 있음), 기기·앱 정보, 광고 조회·상호작용 기록, 성능·오류 진단 정보</td><td>배너 광고를 불러오거나 볼 때 Google AdMob SDK가 자동 수집. 운영자의 서버에는 저장하지 않음</td></tr>
 </table></div>
-<p>앱은 주소록, 사진첩, 위치, 마이크, 카메라 권한을 요청하지 않으며 광고 식별자를 읽지 않습니다.</p>
+<p>앱은 주소록, 사진첩, 위치, 마이크, 카메라 권한을 요청하지 않습니다.</p>
 
 <h2>2. 이용 목적</h2>
-<p>위 정보는 기기 안에서 사주와 운세, 궁합을 계산하고 화면에 보여 주는 데만 씁니다.</p>
+<p>이용자가 입력한 정보와 앱 설정은 기기 안에서 사주와 운세, 궁합을 계산하고 화면에 보여 주는 데만 씁니다. 광고 정보는 배너 광고 제공과 측정, 보안, 부정 이용 방지에 쓰입니다.</p>
 
 <p><strong>내일 운세 알림:</strong> 이용자가 켠 경우에만, 기기 안에서 예약해 밤에 알림을 띄웁니다. 이를 위해 운영자 서버로 보내는 정보는 없습니다. 알림에는 다음 날의 운세 점수와 풀이가 보이며 이름과 생일은 넣지 않습니다. 앱이나 기기 설정에서 언제든 끌 수 있습니다.</p>
 
 <h2>3. 제3자 제공과 처리 위탁</h2>
 <p>운영자는 앱에 입력한 정보를 받지 않으므로, 이를 제3자에게 제공하거나 판매하거나 처리를 위탁하지 않습니다.</p>
+<p><strong>광고(Google AdMob):</strong> 오늘, 운세 모음, 내 사주 화면 위쪽에 Google LLC의 배너 광고가 나옵니다. 이때 1번 표의 광고 항목을 Google이 수집하고 처리하며, 이 정보는 미국 등 Google 서버가 있는 나라로 전송될 수 있습니다. 광고 식별자를 바탕으로 맞춤형 광고가 나올 수 있고, 보관 기간은 Google 정책을 따릅니다(<a href="https://policies.google.com/privacy?hl=ko">Google 개인정보처리방침</a>). 맞춤형 광고는 Android의 설정 → Google → 광고에서 광고 ID를 삭제하거나, iOS의 설정 → 개인정보 보호 및 보안에서 추적과 Apple 광고 설정을 바꿔 제한할 수 있습니다.</p>
 
 <h2>4. 공유 기능</h2>
 <p>이용자가 직접 '공유'를 누르면 운세 또는 궁합 카드 이미지와 글이 이용자가 고른 앱으로 전달됩니다. 카드와 글에는 이름과 점수, 풀이(궁합은 고른 관계 포함)가 들어가며, 이름은 공유 전에 끌 수 있습니다. 생일과 태어난 시간은 넣지 않습니다. 전달된 뒤의 처리는 이용자가 고른 앱의 정책을 따릅니다. 공유용 이미지는 기기의 임시 폴더에 잠시 저장될 수 있습니다.</p>
@@ -72,13 +74,13 @@ footer{border-top:1px solid #D9CEBF;margin-top:50px;padding-top:20px;color:#7565
 <p>이메일로 문의하면 이메일 주소와 문의 내용을 답변하는 데만 쓰며, 이용자가 요청하면 지체 없이 삭제합니다. 개인정보에 관한 열람, 정정, 삭제, 처리 정지 요구도 위 문의처로 보낼 수 있습니다.</p>
 
 <h2>8. 아동</h2>
-<p>운영자는 앱을 통해 아동을 포함한 어떤 이용자의 개인정보도 수집하지 않습니다.</p>
+<p>이 앱은 아동을 대상으로 하지 않으며, 운영자는 아동의 정보를 따로 받지 않습니다.</p>
 
 <h2>9. 외부 링크와 스토어</h2>
 <p>앱에서 이 페이지를 열면 GitHub Pages에 접속하며, 이때 GitHub가 IP 주소 등 접속 기록을 처리할 수 있습니다(<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub 개인정보처리방침</a>). App Store와 Google Play는 각 회사의 정책에 따라 설치 정보와 오류 통계를 처리할 수 있습니다.</p>
 
 <h2>10. 변경</h2>
-<p>광고 추가처럼 개인정보 처리 방식이 바뀌면 이 페이지를 먼저 고치고 시행일을 갱신합니다.</p>
+<p>개인정보 처리 방식이 바뀌면 이 페이지를 먼저 고치고 시행일을 갱신합니다.</p>
 </section>
 
 <section id="en" lang="en">
@@ -86,9 +88,9 @@ footer{border-top:1px solid #D9CEBF;margin-top:50px;padding-top:20px;color:#7565
 <p><strong>App:</strong> Unse Watdaeng (운세왔댕), a daily fortune app told by a dog<br>
 <strong>Operator:</strong> Minyoung Hwang (independent developer)<br>
 <strong>Contact:</strong> <a href="mailto:alsdudlove010@gmail.com">alsdudlove010@gmail.com</a><br>
-<strong>Effective date:</strong> December 23, 2026</p>
+<strong>Effective date:</strong> December 23, 2026 (banner ads added)</p>
 
-<p class="note">The App does not send the information you enter to us. There is no account and no server of ours, and every fortune is calculated on your device. The App contains no ads and no analytics.</p>
+<p class="note">The App does not send the information you enter to us. There is no account and no server of ours, and every fortune is calculated on your device. The App shows Google AdMob banner ads at the top of the screen; the information Google processes for them is described below. The details you enter, such as your name and birthday, are not used for ads.</p>
 
 <h2>1. Information the App handles</h2>
 <div class="wrap"><table>
@@ -96,16 +98,18 @@ footer{border-top:1px solid #D9CEBF;margin-top:50px;padding-top:20px;color:#7565
 <tr><td>Your details</td><td>Name (a nickname is fine), gender, birthday (solar or lunar, leap month) and birth time (optional)</td><td>Stored on your device</td></tr>
 <tr><td>App setting</td><td>The dog you chose, and whether the nightly reminder is on</td><td>Stored on your device</td></tr>
 <tr><td>Compatibility check</td><td>The other person's name (optional), gender, birthday, birth time (optional) and relationship to you (partner, friend or coworker)</td><td>Not stored. Discarded when you close the screen</td></tr>
+<tr><td>Advertising</td><td>Advertising identifiers (such as the Android advertising ID), IP address (which may indicate approximate location), device and app information, ad views and interactions, performance and crash diagnostics</td><td>Collected automatically by the Google AdMob SDK when a banner ad is loaded or shown. Not stored on any server of ours</td></tr>
 </table></div>
-<p>The App does not request access to contacts, photos, location, microphone or camera, and does not read advertising identifiers.</p>
+<p>The App does not request access to contacts, photos, location, microphone or camera.</p>
 
 <h2>2. Purpose</h2>
-<p>The information is used only on your device to calculate and show your fortune and compatibility results.</p>
+<p>The details you enter and your settings are used only on your device to calculate and show your fortune and compatibility results. Advertising data is used to serve and measure banner ads and to prevent fraud.</p>
 
 <p><strong>Nightly reminder:</strong> only if you turn it on, your device schedules and shows a reminder with the next day's fortune. Nothing is sent to us. It shows the score and reading, never your name or birthday. You can turn it off at any time in the App or device settings.</p>
 
 <h2>3. Third parties</h2>
 <p>We do not receive the information you enter in the App, so we do not share it, sell it or have it processed by others.</p>
+<p><strong>Advertising (Google AdMob):</strong> banner ads from Google LLC appear at the top of the Today, Fortunes and My Saju screens. Google collects and processes the advertising data listed in section 1, which may be transferred to countries where Google operates servers, such as the United States. Ads may be personalized using advertising identifiers, and retention follows Google's policy (<a href="https://policies.google.com/privacy">Google Privacy Policy</a>). You can limit this on Android in Settings → Google → Ads, and on iOS in Settings → Privacy &amp; Security.</p>
 
 <h2>4. Sharing</h2>
 <p>When you tap Share, a card image and text are passed to the app you choose. They contain the name, score and reading (for compatibility, also the relationship you chose). You can turn the name off before sharing, and your birthday and birth time are never included. The app you choose handles the content under its own policy. The image may be kept briefly in a temporary folder on your device.</p>
@@ -120,13 +124,13 @@ footer{border-top:1px solid #D9CEBF;margin-top:50px;padding-top:20px;color:#7565
 <p>If you email us, we use your address and message only to reply, and delete them without delay on request. You may also send requests about your personal information to the address above.</p>
 
 <h2>8. Children</h2>
-<p>We do not collect personal information through the App from any user, including children.</p>
+<p>The App is not directed to children, and we do not knowingly receive information from children.</p>
 
 <h2>9. External link and app stores</h2>
 <p>Opening this page connects to GitHub Pages, and GitHub may process access logs such as your IP address (<a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>). The App Store and Google Play may process install and crash statistics under their own policies.</p>
 
 <h2>10. Changes</h2>
-<p>If our data practices change, for example if ads are added, we will update this page and its effective date first.</p>
+<p>If our data practices change, we will update this page and its effective date first.</p>
 </section>
 
 <footer>© 운세왔댕 · <a href="mailto:alsdudlove010@gmail.com">문의 · Contact</a></footer>
