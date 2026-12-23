@@ -10,6 +10,12 @@ Future<void> settle(WidgetTester t) async {
   await t.pump(const Duration(seconds: 2));
 }
 
+/// 화면에 보이는 글로 찾기(줄바꿈용 보이지 않는 글자 U+2060 은 빼고)
+Finder seen(String s) => find.byWidgetPredicate(
+  (w) => w is Text && (w.data ?? w.textSpan!.toPlainText()).replaceAll('\u2060', '').contains(s),
+  description: '"$s" 가 보이는 글',
+);
+
 void main() {
   setUp(() {
     final v = TestWidgetsFlutterBinding.instance.platformDispatcher.views.first;
@@ -32,13 +38,13 @@ void main() {
     await t.tap(find.byTooltip('운세 카드 공유'));
     await settle(t);
     expect(find.text('오늘 운세 카드'), findsOneWidget);
-    expect(find.textContaining('민영의 오늘은'), findsWidgets);
-    expect(find.textContaining('1995'), findsNothing);
+    expect(seen('민영의 오늘은'), findsWidgets);
+    expect(seen('1995'), findsNothing);
 
     await t.tap(find.text('카드에 이름 넣기'));
     await settle(t);
-    expect(find.textContaining('민영'), findsNothing);
-    expect(find.textContaining('나의 오늘은'), findsWidgets);
+    expect(seen('민영'), findsNothing);
+    expect(seen('나의 오늘은'), findsWidgets);
     expect(find.text('공유하기'), findsOneWidget);
   });
 
@@ -57,6 +63,6 @@ void main() {
     await t.tap(find.text('궁합 카드 보내기'));
     await settle(t);
     expect(find.text('궁합 카드'), findsOneWidget);
-    expect(find.textContaining('민영 × 지훈'), findsOneWidget);
+    expect(seen('민영 × 지훈'), findsOneWidget);
   });
 }
