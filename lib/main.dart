@@ -947,9 +947,14 @@ class _ProfilePageState extends State<ProfilePage> {
   String get _dateLabel =>
       '${lunar ? '음력 ' : ''}${date.year}년 ${date.month}월 ${date.day}일${lunar && leap ? '(윤달)' : ''}';
 
-  void _snack(String m) =>
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: FlowText(m)));
+  // 아래에 고정된 다음 버튼을 가리지 않게 그 위에 띄운다
+  void _snack(String m) => ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(
+      content: FlowText(m),
+      behavior: SnackBarBehavior.floating,
+      margin: const EdgeInsets.fromLTRB(24, 0, 24, 88),
+    ),
+  );
 
   void _next() {
     if (step == 0 && _n.isEmpty) return _snack('이름(별명)을 알려주세요');
@@ -1015,8 +1020,6 @@ class _ProfilePageState extends State<ProfilePage> {
         decoration: const InputDecoration(hintText: '이름 또는 별명'),
         onSubmitted: (_) => _next(),
       ),
-      const SizedBox(height: 24),
-      FilledButton(onPressed: _next, child: const Text('다음')),
     ],
     1 => [
       Row(
@@ -1060,19 +1063,9 @@ class _ProfilePageState extends State<ProfilePage> {
         date,
         (d) => setState(() => date = DateTime(d.year, d.month, d.day)),
       ),
-      const SizedBox(height: 16),
-      FilledButton(onPressed: _next, child: const Text('다음')),
     ],
     3 => [
       _wheel(CupertinoDatePickerMode.time, time, (t) => time = t),
-      const SizedBox(height: 16),
-      FilledButton(
-        onPressed: () {
-          timeKnown = true;
-          _next();
-        },
-        child: const Text('다음'),
-      ),
       const SizedBox(height: 8),
       TextButton(
         onPressed: () {
@@ -1122,23 +1115,75 @@ class _ProfilePageState extends State<ProfilePage> {
         ],
       ),
     ),
-    body: ListView(
-      padding: const EdgeInsets.fromLTRB(24, 0, 24, 48),
-      children: [
-        DogTalk(
-          key: ValueKey(step),
-          dog: widget.dog,
-          size: 150,
-          mood: step == 4
-              ? 'happy'
-              : step >= 2
-              ? 'think'
-              : null,
-          lines: [widget.dog.say(_question), ...widget.dog.taps],
-        ),
-        const SizedBox(height: 24),
-        ..._answer(),
-      ],
+    body: SafeArea(
+      child: Column(
+        children: [
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) {
+                // 강아지는 모든 단계에서 같은 자리·같은 크기.
+                // 이름 단계만 키보드가 올라오면 입력칸(말풍선까지 약 200)이 보이게 줄인다
+                final h = MediaQuery.sizeOf(context).height;
+                var size = (h * 0.22).clamp(130.0, 210.0), top = h * 0.03;
+                if (step == 0) {
+                  final room = box.maxHeight - 200;
+                  size = room.clamp(72.0, size);
+                  top = (room - size).clamp(0.0, top);
+                }
+                return CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: EdgeInsets.fromLTRB(24, top, 24, 0),
+                      sliver: SliverToBoxAdapter(
+                        child: DogTalk(
+                          key: ValueKey(step),
+                          dog: widget.dog,
+                          size: size,
+                          mood: step == 4
+                              ? 'happy'
+                              : step >= 2
+                              ? 'think'
+                              : null,
+                          lines: [
+                            widget.dog.say(_question),
+                            ...widget.dog.taps,
+                          ],
+                        ),
+                      ),
+                    ),
+                    // 답하는 부분은 강아지와 아래 버튼 사이 가운데. 모자라면 스크롤
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Padding(
+                        padding: const EdgeInsets.fromLTRB(24, 16, 24, 8),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: _answer(),
+                        ),
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+          if (step == 0 || step == 2 || step == 3)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 8, 24, 16),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () {
+                    if (step == 3) timeKnown = true;
+                    _next();
+                  },
+                  child: const Text('다음'),
+                ),
+              ),
+            ),
+        ],
+      ),
     ),
   );
 }
