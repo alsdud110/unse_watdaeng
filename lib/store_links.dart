@@ -23,3 +23,6 @@ String storeFooter({String ios = appStoreUrl, String android = playStoreUrl}) {
     if (android.isEmpty) '안드로이드는 플레이스토어에서 「운세왔댕」 검색',
   ].join('\n');
 }
+
+/// 개인정보 처리방침(docs/privacy/index.html 을 GitHub Pages 로 공개한 주소). 스토어 등록에도 같은 주소.
+const privacyUrl = 'https://alsdud110.github.io/unse_watdaeng/privacy/';

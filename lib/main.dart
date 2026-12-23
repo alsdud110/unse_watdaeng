@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'saju.dart';
 import 'store_links.dart';
@@ -2166,6 +2167,7 @@ class _SajuTab extends StatelessWidget {
         ),
       ]),
       const _Footnote(),
+      const _PrivacyLink(),
     ],
   );
 }
@@ -2270,6 +2272,45 @@ class _Footnote extends StatelessWidget {
     child: Text(
       '재미로 보는 운세예요. 중요한 결정은 스스로!',
       style: TextStyle(fontSize: 12, color: _inkSoft),
+    ),
+  );
+}
+
+/// 내 사주 탭 맨 아래. 스토어 심사에 앱 안 링크가 필요하다.
+class _PrivacyLink extends StatelessWidget {
+  const _PrivacyLink();
+
+  Future<void> _open(BuildContext context) async {
+    var ok = false;
+    try {
+      ok = await launchUrl(
+        Uri.parse(privacyUrl),
+        mode: LaunchMode.inAppBrowserView,
+      );
+    } on PlatformException {
+      // 아래 안내로 이어진다
+    }
+    if (!ok && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('페이지를 열지 못했어요. 인터넷 연결을 확인해 주세요')),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: TextButton(
+      onPressed: () => _open(context),
+      style: TextButton.styleFrom(
+        foregroundColor: _inkSoft,
+        padding: EdgeInsets.zero,
+        minimumSize: const Size(48, 48),
+      ),
+      child: const Text(
+        '개인정보 처리방침',
+        style: TextStyle(fontSize: 12, decoration: TextDecoration.underline),
+      ),
     ),
   );
 }

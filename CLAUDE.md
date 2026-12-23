@@ -49,6 +49,11 @@
 - 폴더명은 영어로 유지(한글 경로면 `flutter analyze` 가 죽는다).
 - 시뮬레이터에서 입력을 건너뛰려면 앱을 지우고 다시 설치한 뒤, 첫 실행 전에 앱 컨테이너의 `Library/Preferences/com.unsewatdaeng.app.plist` 에 `flutter.dog`(int), `flutter.profile`(JSON 문자열)을 python plistlib 로 써넣는다(실행 중에 쓰면 설정 캐시 때문에 무시됨, `simctl spawn defaults` 는 다른 곳에 써서 안 됨).
 
+## 개인정보 처리방침
+- `docs/privacy/index.html`(한·영) → GitHub Pages `https://alsdud110.github.io/unse_watdaeng/privacy/` (main, /docs)
+- 앱 '내 사주' 탭 맨 아래 링크(`privacyUrl`, `lib/store_links.dart`). 스토어 등록에도 같은 주소.
+- 광고·분석·서버를 넣거나 저장·공유하는 정보가 바뀌면 방침과 시행일을 먼저 고친다.
+
 ## 규칙
 - 앱의 핵심은 귀여움. 강아지는 그림만 띄우지 말고 항상 움직이고 반응하게(사주 풀이 앱은 이미 많음).
 - 대표에게 보이는 글은 한국어.
@@ -59,5 +64,5 @@
 - (완료) 강아지 손그림 5종 × 표정 4개 → `assets/dogs/<강아지>.png`, `<강아지>_{happy,sad,think}.png` (512px, 투명 배경) + 분야 아이콘 6개
 - (완료) 앱 아이콘·스플래시: `tool/brand.py` 로 만든다. 아이콘 = 한지색 + 감자 얼굴(귀가 iOS 둥근 모서리에 안 잘리게 82%), 안드로이드 적응형 = 앉은 감자 전신(`mipmap-anydpi-v26`), 스플래시 = 감자 + "운세왔댕" + 吉 도장 + 한 줄(iOS LaunchImage 240×340pt, Android `splash_dog`), 배경은 앱과 같은 `#FBF5EA`, Android 12+ 도 `values-v31` 에서 같은 색. 시뮬레이터는 옛 스플래시 스냅샷을 기억하므로 확인할 땐 재부팅
 - 확장 후보: 대운(10년 운), 출생지 경도 보정, 매일 아침 알림, 광고(보상형 '간식 주기' 추천)
-- 출시: 개인정보처리방침, 스토어 등록(`release-app` 스킬)
+- 출시: 스토어 등록(`release-app` 스킬)
 - 출시 직후: `lib/store_links.dart` 에 App Store·Play 링크 붙여 넣기 → `flutter test` → 새 빌드 제출(공유 글에 설치 링크가 들어감)
