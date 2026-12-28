@@ -162,6 +162,7 @@ void main() {
           await tap(find.text('운세 모음'));
           await check('운세 모음');
           for (final m in [
+            '평생 사주풀이',
             '이번 달 운세',
             '${DateTime.now().year}년 운세',
             '재물운',

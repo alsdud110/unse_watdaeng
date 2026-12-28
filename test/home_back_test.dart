@@ -70,7 +70,7 @@ void main() {
 
     await t.tap(find.text('운세 모음'));
     await settle(t);
-    for (final (menu, sees) in [('이번 달 운세', '분야별 운세'), ('애정운', '앞으로 7일 흐름'), ('좋은 날 달력', '좋은 날 달력')]) {
+    for (final (menu, sees) in [('평생 사주풀이', '타고난 성향'), ('이번 달 운세', '분야별 운세'), ('애정운', '앞으로 7일 흐름'), ('좋은 날 달력', '좋은 날 달력')]) {
       await t.scrollUntilVisible(find.text(menu), 200);
       await t.tap(find.text(menu));
       await settle(t);

@@ -77,9 +77,7 @@ class Saju {
   Saju(this.pillars);
 
   factory Saju.of(Profile p) {
-    // shortcut: 서울 경도 기준 30분 보정만 함(출생지·서머타임 보정 없음). 정밀도 요구 시 출생지 입력 추가.
-    final t = p.timeKnown ? p.birth.subtract(const Duration(minutes: 30)) : p.birth.copyWith(hour: 12);
-    final e = Solar.fromYmdHms(t.year, t.month, t.day, t.hour, t.minute, 0).getLunar().getEightChar();
+    final e = _eightChar(p);
     return Saju([
       Pillar.parse(e.getYear()),
       Pillar.parse(e.getMonth()),
@@ -111,6 +109,12 @@ class Saju {
     final c = elemCount;
     return c.indexOf(c.reduce((a, b) => a > b ? a : b));
   }
+}
+
+EightChar _eightChar(Profile p) {
+  // shortcut: 서울 경도 기준 30분 보정만 함(출생지·서머타임 보정 없음). 정밀도 요구 시 출생지 입력 추가.
+  final t = p.timeKnown ? p.birth.subtract(const Duration(minutes: 30)) : p.birth.copyWith(hour: 12);
+  return Solar.fromYmdHms(t.year, t.month, t.day, t.hour, t.minute, 0).getLunar().getEightChar();
 }
 
 Pillar todayPillar(DateTime now) =>
@@ -606,4 +610,198 @@ Compat compat(Saju me, Saju other, Relation rel, {required bool male, required b
   }
   if (v < 60) title = _compatTitle[rel]!.last;
   return Compat(v.clamp(30, 99), title, parts);
+}
+
+// ───────────── 평생 사주풀이 ─────────────
+
+/// 지장간(지지 속 숨은 천간). 첫 번째가 본기. 子丑寅… 순서
+const hiddenGan = [
+  [9], [5, 9, 7], [0, 2, 4], [1], [4, 1, 9], [2, 6, 4],
+  [3, 5], [5, 3, 1], [6, 8, 4], [7], [4, 7, 3], [8, 0],
+];
+
+/// 오행 [elem] 이 일간 [me] 에게 무슨 십신 무리인지(0 비겁 … 4 인성)
+int elemGroup(int me, int elem) => (elem - ganElem(me) + 5) % 5;
+
+/// 십신 무리를 쉬운 말로
+const groupPlain = ['나와 같은 기운', '내가 만드는 기운', '내가 다루는 기운', '나를 다잡는 기운', '나를 돕는 기운'];
+
+/// 십신 무리별 세기. 겉 천간 1, 지지 본기 1, 나머지 지장간 0.3, 태어난 달 지지(월령)는 2배.
+/// 일간 자신은 세지 않는다.
+List<double> groupPower(Saju s) {
+  final w = List.filled(5, 0.0);
+  for (final (i, p) in s.pillars.indexed) {
+    if (p == null) continue;
+    if (i != 2) w[tenGodGroup(s.me, p.gan)] += 1;
+    final month = i == 1 ? 2.0 : 1.0;
+    for (final (k, g) in hiddenGan[p.zhi].indexed) {
+      w[tenGodGroup(s.me, g)] += (k == 0 ? 1.0 : 0.3) * month;
+    }
+  }
+  return w;
+}
+
+/// 신강: 나를 돕는 쪽(비겁·인성)이 힘을 빼는 쪽(식상·재성·관성)보다 크거나 같다
+bool isStrong(Saju s) {
+  final w = groupPower(s);
+  return w[0] + w[4] >= w[1] + w[2] + w[3];
+}
+
+/// 억부: 신강이면 힘을 빼 주는 식상·재성·관성이, 신약이면 받쳐 주는 비겁·인성이 좋은 기운
+bool helps(bool strong, int group) => strong ? group >= 1 && group <= 3 : group == 0 || group == 4;
+
+class Nature {
+  final String title, text, jobs, caution, why;
+  const Nature(this.title, this.text, this.jobs, this.caution, this.why);
+}
+
+/// [가장 센 무리][신강 0 / 신약 1] → (제목, 설명, 맞는 일, 조심)
+const _nature = [
+  [
+    ('내 길을 가는 주인공형', '남이 정한 길보다 내가 고른 길에서 힘이 나요. 한번 마음먹으면 끝까지 가고, 주변 사람도 같이 끌고 가요.', '창업 · 프리랜서 · 영업 · 운동', '혼자 다 하려다 지치기 쉬워요'),
+    ('같이 할 때 빛나는 팀플레이형', '혼자보다 마음 맞는 사람과 함께할 때 실력이 두 배로 나와요. 사람을 모으고 분위기를 맞추는 데 재주가 있어요.', '팀 프로젝트 · 서비스 · 코칭 · 모임 운영', '남 눈치 보다 내 몫을 놓치기 쉬워요'),
+  ],
+  [
+    ('말과 손끝으로 표현하는 크리에이터형', '머릿속 생각을 말·글·손으로 꺼낼 때 살아나요. 재미있는 걸 만들어 사람들 반응을 보는 게 큰 힘이 돼요.', '콘텐츠 제작 · 디자인 · 요리 · 강의', '하고 싶은 말을 참기 어려워요'),
+    ('재주 많은 아이디어 뱅크형', '아이디어가 끝없이 떠오르고 손재주도 좋아요. 다만 체력이 아이디어를 못 따라갈 때가 있어서 하나씩 골라 끝내는 게 중요해요.', '기획 · 작가 · 마케팅 · 연구', '벌여 놓고 마무리가 약해지기 쉬워요'),
+  ],
+  [
+    ('기회를 알아보는 실속형', '돈 되는 길과 사람 마음을 빨리 읽어요. 계획을 세우면 숫자로 따져 보고 실제로 굴려 보는 힘이 있어요.', '사업 · 투자 · 유통 · 영업 기획', '결과만 보다 과정을 서두르기 쉬워요'),
+    ('꼼꼼하게 챙기는 살림꾼형', '큰돈을 쫓기보다 새는 돈을 막는 데 강해요. 욕심을 낼수록 힘이 빠지니 내 몫을 정해 두면 오히려 더 모여요.', '회계 · 재무 · 구매 · 매장 관리', '일을 너무 많이 떠안기 쉬워요'),
+  ],
+  [
+    ('믿고 맡기는 책임감형', '약속과 규칙을 지키고, 맡은 일은 끝까지 해내요. 조직 안에서 자리를 잡고 인정받을 때 가장 빛나요.', '공무원 · 관리직 · 법 · 의료', '스스로를 너무 몰아붙이기 쉬워요'),
+    ('부담 속에서 단단해지는 노력형', '해야 할 일이 많을수록 압박을 느끼지만, 그걸 버티면서 실력이 쌓여요. 늦게 피는 대신 오래 가는 사람이에요.', '전문 자격 · 연구 · 안전 · 품질 관리', '걱정을 혼자 끌어안기 쉬워요'),
+  ],
+  [
+    ('깊이 파고드는 공부형', '배우고 이해하는 데서 기쁨을 느껴요. 한 분야를 오래 파서 누구보다 잘 아는 사람이 되는 길이 잘 맞아요.', '연구 · 교육 · 상담 · 출판', '생각만 하다 시작이 늦어지기 쉬워요'),
+    ('따뜻하게 품어 주는 조언가형', '다른 사람 이야기를 잘 들어 주고 필요한 말을 건네요. 내가 아는 걸 나눌 때 사람도 기회도 모여요.', '상담 · 교육 · 간호 · 인사', '남을 챙기다 내 일이 밀리기 쉬워요'),
+  ],
+];
+
+/// 타고난 성향: 가장 센 십신 무리 × 버틸 힘.
+/// 가장 센 게 비겁·인성이면 신강·신약으로, 식상·재성·관성이면 비겁+인성이 그 기운 하나를 감당하는지로 나눈다
+/// (관인상생·신왕재왕처럼 감당하면 앞쪽, 못 하면 부담이 되는 뒤쪽 풀이).
+Nature natureOf(Saju s) {
+  final w = groupPower(s);
+  final top = w.indexOf(w.reduce((a, b) => a > b ? a : b));
+  final own = top == 0 || top == 4;
+  final able = own ? isStrong(s) : w[0] + w[4] >= w[top];
+  final (title, text, jobs, caution) = _nature[top][able ? 0 : 1];
+  final elem = (ganElem(s.me) + top) % 5;
+  return Nature(title, text, jobs, caution,
+      '숨은 글자까지 세면 ${groupPlain[top]}(${elemKo[elem]})이 가장 많고, '
+      '${own ? '내 기운은 ${able ? '센' : '여린'} 편' : '그 기운을 받쳐 줄 힘이 ${able ? '넉넉한' : '모자란'} 편'}이라서 나온 결과예요.');
+}
+
+class LoveStyle {
+  final String title, text, stars;
+  final String? charm;
+  final int partnerElem;
+  const LoveStyle(this.title, this.text, this.stars, this.charm, this.partnerElem);
+}
+
+/// 배우자 자리(일지 본기)의 십신 무리별 연애 모습
+const _loveSeat = [
+  ('친구 같은 연애형', '연인과 친구처럼 편하게 지낼 때 오래 가요. 대신 내 뜻을 쉽게 굽히지 않아요.'),
+  ('표현 넘치는 다정형', '좋아하면 말과 행동으로 다 보여 줘요. 서운한 것도 바로 티가 나요.'),
+  ('챙겨 주는 현실형', '기념일과 맛집을 챙기고 같이 미래를 계획해요. 가끔 너무 따지는 것처럼 보일 수 있어요.'),
+  ('한 사람만 보는 진지형', '가볍게 만나기보다 오래 갈 사람을 골라요. 대신 시작이 느린 편이에요.'),
+  ('기대고 싶은 포근형', '연인에게 마음 편한 쉼터가 되어 주고, 나도 보살핌을 받을 때 행복해요.'),
+];
+
+/// 연인 별(여자 관성 · 남자 재성) 개수: 겉 천간 + 지지 본기
+const _loveStars = [
+  '연인 별이 겉으로 잘 안 보여요. 인연을 기다리기보다 직접 찾아 나설 때 잘 풀려요.',
+  '연인 별이 알맞게 있어서 한 사람과 차분히 오래 가는 연애가 잘 맞아요.',
+  '연인 별이 많아서 인기가 많아요. 고르다 지치지 않게 내 기준을 먼저 세워 두면 좋아요.',
+];
+
+/// 끌리는 사람(연인 별의 오행)
+const partnerOf = ['곧고 앞장서는 사람', '밝고 표현 잘하는 사람', '듬직하고 한결같은 사람', '똑 부러지고 분명한 사람', '차분하고 생각 깊은 사람'];
+
+LoveStyle loveOf(Saju s, bool male) {
+  final star = male ? 2 : 3;
+  var n = 0;
+  for (final (i, p) in s.pillars.indexed) {
+    if (p == null) continue;
+    if (i != 2 && tenGodGroup(s.me, p.gan) == star) n++;
+    if (tenGodGroup(s.me, hiddenGan[p.zhi][0]) == star) n++;
+  }
+  final (title, text) = _loveSeat[tenGodGroup(s.me, hiddenGan[s.day.zhi][0])];
+  // 도화: 해·날 지지 기준 도화 글자가 사주 안에 있으면
+  final zhis = s.pillars.whereType<Pillar>().map((p) => p.zhi).toSet();
+  final charm = zhis.contains(peachOf(s.pillars[0]!.zhi)) || zhis.contains(peachOf(s.day.zhi))
+      ? '눈길을 끄는 매력이 사주에 있어서 첫인상만으로 호감을 얻기 쉬워요.'
+      : null;
+  return LoveStyle(title, text, _loveStars[n == 0 ? 0 : n <= 2 ? 1 : 2], charm, (ganElem(s.me) + star) % 5);
+}
+
+class LifeLuck {
+  final Pillar pillar;
+  final int group; // 대운 천간의 십신 무리
+  final int me; // 일간
+  final int startYear, endYear, startAge, endAge, score;
+  final bool good;
+  const LifeLuck(this.pillar, this.group, this.me, this.startYear, this.endYear, this.startAge, this.endAge,
+      this.score, this.good);
+  String get title => _lifeTitle[group][pillar.gan % 2 == me % 2 ? 0 : 1][good ? 0 : 1];
+  String get headline => title.replaceFirst(RegExp(r'때$'), '10년');
+  String get text => _lifeText[group][good ? 0 : 1];
+}
+
+/// 대운 천간 십신 10가지(무리 × 일간과 음양이 같은가) × 나에게 좋은 기운(억부)인지 → 짧은 이름.
+/// 같은 오행 대운 두 개가 이어져도 음양이 달라 이름이 겹치지 않는다.
+const _lifeTitle = [
+  [['어깨를 나란히 할 동료가 생기는 때', '고집과 고집이 부딪히는 때'], ['경쟁 속에서 힘이 붙는 때', '돈이 새지 않게 지켜야 하는 때']],
+  [['좋아하는 일로 즐거운 때', '편안함에 늘어지기 쉬운 때'], ['말과 재주가 빛을 보는 때', '말 한마디를 아껴야 하는 때']],
+  [['큰 기회가 굴러오는 때', '큰 욕심을 덜어야 하는 때'], ['꾸준히 모은 게 불어나는 때', '씀씀이를 다잡아야 하는 때']],
+  [['도전해서 이름을 알리는 때', '거센 압박을 견뎌 내는 때'], ['자리 잡고 인정받는 때', '책임이 무거워지는 때']],
+  [['남다른 공부가 무기가 되는 때', '생각이 많아 망설이는 때'], ['든든한 도움을 받는 때', '기대기보다 홀로 서야 하는 때']],
+];
+
+const _lifeText = [
+  [
+    '혼자 애쓰던 일에 힘을 보태 줄 사람이 나타나요. 친구·동료와 함께 시작하는 일이 잘 풀려요.',
+    '비슷한 사람이 많아져 경쟁이 생겨요. 돈 거래나 동업은 한 번 더 따져 보고 내 몫을 분명히 해요.',
+  ],
+  [
+    '하고 싶은 걸 마음껏 펼칠 수 있는 때예요. 만들고 보여 주는 일이 기회와 돈으로 이어져요.',
+    '하고 싶은 말과 일이 많아 기운이 새기 쉬워요. 벌인 일을 줄이고 쉬는 시간을 꼭 챙겨요.',
+  ],
+  [
+    '그동안 쌓은 실력이 일과 돈으로 돌아오는 때예요. 새 기회를 잡아도 감당할 힘이 있어요.',
+    '돈 들어올 일이 보여도 다 잡으려 하면 지쳐요. 할 수 있는 만큼만 골라 잡는 게 남는 장사예요.',
+  ],
+  [
+    '책임 있는 자리가 주어지고 노력을 인정받아요. 승진이나 합격, 결혼처럼 자리를 잡는 일이 잘 생겨요.',
+    '맡는 일과 기대가 커져서 어깨가 무거워요. 버틴 만큼 단단해지니 혼자 끌어안지 말고 나눠요.',
+  ],
+  [
+    '배우고 준비한 것이 쌓여 실력이 되는 때예요. 자격증이나 공부, 윗사람의 도움이 길을 열어 줘요.',
+    '생각과 준비만 길어지기 쉬워요. 완벽해질 때를 기다리기보다 작게라도 먼저 시작해요.',
+  ],
+];
+
+/// 대운 8개(10년씩). 점수 60 + 천간(좋으면 +12, 아니면 −6) + 지지(+8 / −4) + 일지와 합 +6 · 충 −8
+List<LifeLuck> lifeLuck(Profile p) {
+  final s = Saju.of(p);
+  final strong = isStrong(s);
+  final born = p.birth.year;
+  return [
+    for (final d in _eightChar(p).getYun(p.male ? 1 : 0).getDaYunBy(9).skip(1))
+      () {
+        final pl = Pillar.parse(d.getGanZhi());
+        final g = tenGodGroup(s.me, pl.gan);
+        final good = helps(strong, g);
+        final z = helps(strong, elemGroup(s.me, zhiElem(pl.zhi)));
+        final score = 60 +
+            (good ? 12 : -6) +
+            (z ? 8 : -4) +
+            (isHarmony(pl.zhi, s.day.zhi) ? 6 : 0) -
+            (isClash(pl.zhi, s.day.zhi) ? 8 : 0);
+        return LifeLuck(pl, g, s.me, d.getStartYear(), d.getEndYear(), d.getStartYear() - born,
+            d.getEndYear() - born, score, good);
+      }(),
+  ];
 }

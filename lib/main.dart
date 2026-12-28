@@ -1794,6 +1794,17 @@ class _MoreTab extends StatelessWidget {
             ),
           ],
         ),
+        _Section('평생 운세', [
+          _MenuRow(
+            _elemIcon(ganElem(saju.me)),
+            '평생 사주풀이',
+            '성향 · 연애 · 10년마다 바뀌는 운',
+            () => _open(
+              context,
+              _LifePage(dog: dog, profile: profile, saju: saju, now: now),
+            ),
+          ),
+        ]),
         _Section('기간별 운세', [
           _MenuRow(
             'assets/icons/moon.png',
@@ -2063,6 +2074,177 @@ class _AreaPage extends StatelessWidget {
           ]),
           const _Footnote(),
         ],
+      ),
+    );
+  }
+}
+
+/// 평생 사주풀이: 타고난 성향 · 연애 스타일 · 대운(10년마다 바뀌는 운). 결과를 크게 먼저, 근거는 작게.
+class _LifePage extends StatelessWidget {
+  final Dog dog;
+  final Profile profile;
+  final Saju saju;
+  final DateTime now;
+  const _LifePage({
+    required this.dog,
+    required this.profile,
+    required this.saju,
+    required this.now,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final nature = natureOf(saju);
+    final love = loveOf(saju, profile.male);
+    final lucks = lifeLuck(profile);
+    final cur = lucks.firstWhere(
+      (l) => l.startYear <= now.year && now.year <= l.endYear,
+      orElse: () => lucks.first,
+    );
+    final started = cur.startYear <= now.year;
+    const body = TextStyle(fontSize: 16, height: 1.6);
+    const note = TextStyle(fontSize: 12, color: _inkSoft);
+    return Scaffold(
+      appBar: AppBar(title: const Text('평생 사주풀이')),
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(24, 8, 24, 48),
+        children: [
+          DogTalk(
+            dog: dog,
+            size: 160,
+            mood: 'happy',
+            lines: [
+              dog.say('${profile.name}의 평생 사주 다 봐왔어요!'),
+              dog.say('타고난 성향은 ${nature.title}, 딱 보여요!'),
+              dog.say('지금은 ${cur.headline}이에요.'),
+              ...dog.taps,
+            ],
+          ),
+          _Section('타고난 성향', [
+            FlowText(josa(profile.name, '은', '는'), style: _soft),
+            const SizedBox(height: 4),
+            FlowText(nature.title, style: _serif(28)),
+            const SizedBox(height: 8),
+            FlowText(nature.text, style: body),
+            const SizedBox(height: 8),
+            _Lucky('맞는 일', nature.jobs),
+            const Divider(),
+            _Lucky('조심', nature.caution),
+            const SizedBox(height: 8),
+            FlowText(nature.why, style: note),
+          ]),
+          _Section('연애 스타일', [
+            FlowText(love.title, style: _serif(28)),
+            const SizedBox(height: 8),
+            FlowText(love.text, style: body),
+            const SizedBox(height: 8),
+            FlowText(love.stars, style: body),
+            if (love.charm != null) ...[
+              const SizedBox(height: 8),
+              FlowText(love.charm!, style: body),
+            ],
+            const SizedBox(height: 20),
+            Row(
+              children: [
+                Image.asset(_elemIcon(love.partnerElem), width: 56, height: 56),
+                const SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const FlowText('끌리는 사람', style: _soft),
+                      FlowText(partnerOf[love.partnerElem], style: _serif(20)),
+                      FlowText(
+                        '${elemKo[love.partnerElem]} 기운이 많은 사람과 잘 맞아요',
+                        style: _soft,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ]),
+          _Section('평생 운 흐름', [
+            FlowText(
+              started
+                  ? '지금 ${cur.startAge}~${cur.endAge}세'
+                  : '${cur.startAge}세부터',
+              style: _soft,
+            ),
+            const SizedBox(height: 4),
+            FlowText(cur.headline, style: _serif(28)),
+            const SizedBox(height: 8),
+            FlowText(cur.text, style: body),
+            const SizedBox(height: 16),
+            for (final l in lucks) ...[
+              const Divider(),
+              _LuckRow(l, now: started && identical(l, cur)),
+            ],
+            const Divider(),
+            const SizedBox(height: 8),
+            FlowText(
+              '태어난 달을 기준으로 10년마다 큰 흐름이 바뀌어요. '
+              '${josa(profile.name, '은', '는')} ${lucks.first.startAge}살에 첫 흐름이 시작됐어요.'
+              '${profile.timeKnown ? '' : ' 태어난 시간을 몰라서 시작 나이는 1년쯤 다를 수 있어요.'}',
+              style: note,
+            ),
+          ]),
+          const _Footnote(),
+        ],
+      ),
+    );
+  }
+}
+
+/// 대운 한 줄: 나이 · 이름 · 점수 막대. 지금 10년만 인주색.
+class _LuckRow extends StatelessWidget {
+  final LifeLuck luck;
+  final bool now;
+  const _LuckRow(this.luck, {required this.now});
+  @override
+  Widget build(BuildContext context) {
+    final color = now ? _seal : _ink;
+    // 막대가 있는 줄은 다른 점수 줄처럼 글자를 1.3배까지만 키운다
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 72,
+              child: Text(
+                '${luck.startAge}~${luck.endAge}세',
+                style: TextStyle(fontSize: 12, color: now ? _seal : _inkSoft),
+              ),
+            ),
+            Expanded(
+              child: FlowText(
+                now ? '${luck.title} · 지금' : luck.title,
+                style: TextStyle(fontSize: 14, color: color),
+              ),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              width: 64,
+              height: 4,
+              alignment: Alignment.centerLeft,
+              decoration: const BoxDecoration(
+                color: _rule,
+                borderRadius: _corner,
+              ),
+              child: FractionallySizedBox(
+                widthFactor: luck.score / 100,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: _corner,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

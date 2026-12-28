@@ -420,4 +420,99 @@ void main() {
       }
     });
   });
+
+  group('평생 사주풀이', () {
+    // 2000-01-01 12:00 = 己卯 丙子 戊午 戊午, 일간 戊(흙)
+    final p2000f = Profile('a', false, DateTime(2000, 1, 1, 12, 30), true);
+    final s2000 = Saju.of(p2000f);
+
+    test('지장간 본기는 그 지지의 오행과 같다', () {
+      for (var z = 0; z < 12; z++) {
+        expect(ganElem(hiddenGan[z][0]), zhiElem(z), reason: zhiHanja[z]);
+      }
+    });
+
+    test('세기 계산: 겉 천간 1 · 본기 1 · 나머지 지장간 0.3 · 태어난 달 2배 (손 계산과 같다)', () {
+      // 비겁: 己·戊(천간) 2 + 午 속 己 0.3×2 = 2.6 / 재성: 子 속 癸 ×2 = 2 / 관성: 卯 1 / 인성: 丙 1 + 午 속 丁 2 = 3
+      final w = groupPower(s2000);
+      for (final (g, v) in [2.6, 0.0, 2.0, 1.0, 3.0].indexed) {
+        expect(w[g], closeTo(v, 1e-9), reason: groupPlain[g]);
+      }
+      expect(isStrong(s2000), isTrue); // 돕는 쪽 5.6 ≥ 빼는 쪽 3
+      expect(natureOf(s2000).title, '깊이 파고드는 공부형'); // 가장 센 것 = 인성, 신강
+    });
+
+    test('억부: 신강이면 식상·재성·관성, 신약이면 비겁·인성이 좋은 기운', () {
+      expect([for (var g = 0; g < 5; g++) helps(true, g)], [false, true, true, true, false]);
+      expect([for (var g = 0; g < 5; g++) helps(false, g)], [true, false, false, false, true]);
+    });
+
+    test('연애: 여자는 관성, 남자는 재성이 연인 별 / 배우자 자리는 일지 / 도화', () {
+      final f = loveOf(s2000, false), m = loveOf(s2000, true);
+      expect(f.partnerElem, 0); // 흙 일간 여자 → 나무(관성)
+      expect(m.partnerElem, 4); // 흙 일간 남자 → 물(재성)
+      expect(f.title, '기대고 싶은 포근형'); // 일지 午 본기 丁 = 인성
+      expect(f.stars, contains('알맞게')); // 관성: 卯 하나
+      expect(m.stars, contains('알맞게')); // 재성: 子 하나
+      expect(f.charm, isNotNull); // 卯년생 도화 = 子, 달에 子가 있다
+    });
+
+    test('대운: 남자 양년·여자 음년은 순행, 반대는 역행. 월주에서 한 칸씩, 10년씩 이어진다', () {
+      for (var y = 1960; y < 2010; y += 3) {
+        for (final male in [true, false]) {
+          final p = Profile('a', male, DateTime(y, (y % 12) + 1, 10, 9), true);
+          final s = Saju.of(p);
+          final l = lifeLuck(p);
+          final forward = male == (s.pillars[0]!.gan % 2 == 0);
+          final step = forward ? 1 : -1;
+          expect(l.length, 8);
+          var prev = s.pillars[1]!;
+          for (final x in l) {
+            expect(x.pillar.gan, (prev.gan + step + 10) % 10, reason: '$y $male');
+            expect(x.pillar.zhi, (prev.zhi + step + 12) % 12, reason: '$y $male');
+            expect(x.endYear - x.startYear, 9);
+            prev = x.pillar;
+          }
+          for (var i = 1; i < l.length; i++) {
+            expect(l[i].startYear, l[i - 1].endYear + 1);
+            expect(l[i].title, isNot(l[i - 1].title), reason: '이어지는 10년은 이름이 달라야 한다');
+          }
+          expect(l.first.startAge, inInclusiveRange(0, 10));
+          for (final x in l) {
+            expect(x.good, helps(isStrong(s), tenGodGroup(s.me, x.pillar.gan)));
+            expect(x.score, inInclusiveRange(40, 86));
+          }
+        }
+      }
+    });
+
+    test('성향 10가지가 고르게 나오고, 화면 문구에 명리 용어가 없다', () {
+      final seen = <String, int>{};
+      for (final (s, male) in people) {
+        seen.update(natureOf(s).title, (v) => v + 1, ifAbsent: () => 1);
+        final l = loveOf(s, male);
+        for (final t in [natureOf(s).title, natureOf(s).text, natureOf(s).why, l.title, l.text, l.stars, l.charm ?? '']) {
+          for (final w in ['비겁', '식상', '재성', '관성', '인성', '십신', '대운', '신강', '신약', '일간', '일지', '도화', '지장간']) {
+            expect(t.contains(w), isFalse, reason: '"$w" in $t');
+          }
+        }
+      }
+      // 1960~2009년 생 넓게: 10가지가 모두 3~25% 사이로 나온다
+      final all = <String, int>{};
+      var n = 0;
+      for (var d = DateTime(1960, 1, 1); d.year < 2010; d = d.add(const Duration(days: 11))) {
+        for (final h in [3, 15]) {
+          final t = natureOf(Saju.of(Profile('a', true, DateTime(d.year, d.month, d.day, h), true))).title;
+          all.update(t, (v) => v + 1, ifAbsent: () => 1);
+          n++;
+        }
+      }
+      expect(all.length, 10, reason: '$all');
+      for (final e in all.entries) {
+        expect(e.value / n, inInclusiveRange(0.03, 0.25), reason: e.key);
+      }
+      expect(seen, isNotEmpty);
+    });
+  });
 }
+
