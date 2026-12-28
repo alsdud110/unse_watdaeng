@@ -70,7 +70,8 @@ This app has no login. Pick a dog, enter name/gender/birth date/time, and the fo
 - 2026-12-24 TestFlight: 외부 그룹 '외부 테스터'(suhyoungyoon@naver.com) + 빌드 1 베타 심사 제출. 베타 피드백 메일 alsdudlove010@gmail.com.
 - 2026-12-24 App Store: Guideline 2.1 Information Needed(녹화·목적·사용법·외부 서비스·지역·규제·IAP 7항목) → 심사 메모를 영문 답변으로 교체, 메시지 회신 후 재제출(WAITING_FOR_REVIEW). 다음 앱도 처음부터 이 7항목을 심사 메모에 넣을 것.
 
-- 2026-12-26 1.0.1(2): `lib/store_links.dart` 에 App Store·Play 링크 추가(공유 글에 설치 링크). iOS 빌드 업로드(VALID), ASC 버전 1.0.1 생성·새로운 기능 입력. 빌드 연결·심사 제출은 대표 확인 대기. Android AAB 빌드만 완료(미업로드).
+- 2026-12-26 1.0.1(2): `lib/store_links.dart` 에 App Store·Play 링크 추가(공유 글에 설치 링크). iOS 빌드 업로드(VALID), ASC 버전 1.0.1 생성·새로운 기능 입력. Android AAB 빌드만 완료(미업로드).
+- 2026-12-28 1.0.1(3): 평생 사주풀이 추가. 빌드 3 업로드, 새로운 기능 문구 수정, 빌드 3 연결 후 심사 제출(대표 지시 "ios출시해").
 
 ## 다시 올리는 법
 - 버전 올리기: `pubspec.yaml` 의 `version` 빌드 번호(+N)를 올린다.
