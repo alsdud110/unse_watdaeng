@@ -64,6 +64,10 @@ void main() {
 
     // 운세 모음
     await tap(find.text('운세 모음'), after: 1800);
+    await tap(find.text('평생 사주풀이'), after: 3000);
+    await scroll(600, after: 1500);
+    await scroll(600, after: 1500);
+    await tap(find.byType(BackButton), after: 1200);
     await tap(find.text('이번 달 운세'), after: 3000);
     await scroll(500, after: 1500);
     await tap(find.byType(BackButton), after: 1200);
@@ -75,13 +79,13 @@ void main() {
       await scroll(400, after: 1800);
       await tap(find.byType(BackButton), after: 1200);
     }
-    await t.ensureVisible(find.text('좋은 날 달력'));
+    await t.scrollUntilVisible(find.text('좋은 날 달력'), -200);
     await tap(find.text('좋은 날 달력'), after: 3000);
     await scroll(300, after: 1500);
     await tap(find.text('4').last, after: 3000); // 달력의 날짜 누르기
     await tap(find.byType(BackButton), after: 1000);
     await tap(find.byType(BackButton), after: 1200);
-    await t.ensureVisible(find.text('궁합 보기'));
+    await t.scrollUntilVisible(find.text('궁합 보기'), 200);
     await tap(find.text('궁합 보기'), after: 2000);
     await t.enterText(find.byType(TextField), '지훈');
     await wait(1000);

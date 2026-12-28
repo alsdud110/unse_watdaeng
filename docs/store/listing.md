@@ -72,6 +72,7 @@ This app has no login. Pick a dog, enter name/gender/birth date/time, and the fo
 
 - 2026-12-26 1.0.1(2): `lib/store_links.dart` 에 App Store·Play 링크 추가(공유 글에 설치 링크). iOS 빌드 업로드(VALID), ASC 버전 1.0.1 생성·새로운 기능 입력. Android AAB 빌드만 완료(미업로드).
 - 2026-12-28 1.0.1(3): 평생 사주풀이 추가. 빌드 3 업로드, 새로운 기능 문구 수정, 빌드 3 연결 후 심사 제출(대표 지시 "ios출시해").
+- 2026-12-28 Android 1.0.1(3): 에뮬레이터에서 전체 흐름 테스트(debug)와 release 무작위 터치 1,500번 모두 크래시 없음. 내부 테스트 출시, 비공개 테스트 Alpha에 같은 번들 추가 후 검토 제출(검토 중). 프로덕션은 비공개 테스트 12명·14일(2026-12-23 시작) 조건 충족 후.
 
 ## 다시 올리는 법
 - 버전 올리기: `pubspec.yaml` 의 `version` 빌드 번호(+N)를 올린다.
