@@ -227,20 +227,20 @@ void main() {
       }
     });
 
-    test('부족한 기운 풀이가 권하는 색·물건은 행운 색·물건과 같은 오행', () {
+    test('채우면 좋은 기운 풀이가 권하는 색·물건은 행운 색·물건과 같은 오행', () {
       const words = [['초록색', '초록 화분'], ['빨간색', '향초'], ['노란색', '도자기 컵'], ['흰색', '은반지'], ['남색', '텀블러']];
       final colors = <int, String>{}, items = <int, Set<String>>{};
       for (final (s, male) in people) {
         for (var d = 0; d < 60; d++) {
           final day = DateTime(2026, 1, 1).add(Duration(days: d));
-          colors[s.weakElem] = todayFortune(s, day, male).color;
-          (items[s.weakElem] ??= {}).add(dayFortune(s, male, day).lucky[1]);
+          colors[s.luckyElem] = todayFortune(s, day, male).color;
+          (items[s.luckyElem] ??= {}).add(dayFortune(s, male, day).lucky[1]);
         }
       }
       expect(colors, isNotEmpty);
       for (var e = 0; e < 5; e++) {
         for (final w in words[e]) {
-          expect(elemLack[e], contains(w));
+          expect(elemNeed[e], contains(w));
         }
         if (colors[e] != null) {
           expect(colors[e], words[e][0]);
@@ -249,24 +249,24 @@ void main() {
       }
     });
 
-    test('행운 음식·물건은 부족한 오행, 조심할 것은 넘치는 오행에서 고른다', () {
+    test('행운 음식·물건은 행운 오행(용신), 조심할 것은 넘치는 오행에서 고른다', () {
       const weakWords = [['샐러드', '녹차', '시금치', '청포도', '초록', '나무', '식물'], ['토마토', '딸기', '떡볶이', '커피', '빨간', '향초', '선글라스'], ['고구마', '단호박', '꿀떡', '된장', '노란', '도자기', '다이어리'], ['배', '우유', '두부', '흰', '은반지', '금속'], ['미역국', '블루베리', '검은콩', '보리차', '텀블러', '남색', '유리']];
       for (final (s, male) in people) {
         final f = dayFortune(s, male, DateTime(2026, 12, 23));
         for (final l in f.lucky) {
-          expect(weakWords[s.weakElem].any(l.contains), isTrue, reason: '부족 ${elemKo[s.weakElem]} → $l');
+          expect(weakWords[s.luckyElem].any(l.contains), isTrue, reason: '행운 ${elemKo[s.luckyElem]} → $l');
         }
       }
     });
 
-    test('행운 색·방향·숫자는 부족한 오행의 전통 대응(목=초록·동·3,8 …)', () {
+    test('행운 색·방향·숫자는 행운 오행(용신)의 전통 대응(목=초록·동·3,8 …)', () {
       const color = ['초록색', '빨간색', '노란색', '흰색', '남색'], dir = ['동쪽', '남쪽', '가운데', '서쪽', '북쪽'];
       const nums = [[3, 8], [2, 7], [5, 10], [4, 9], [1, 6]];
       for (final (s, male) in people) {
         final f = todayFortune(s, DateTime(2026, 12, 23), male);
-        expect(f.color, color[s.weakElem]);
-        expect(f.direction, dir[s.weakElem]);
-        expect(nums[s.weakElem], contains(f.number));
+        expect(f.color, color[s.luckyElem]);
+        expect(f.direction, dir[s.luckyElem]);
+        expect(nums[s.luckyElem], contains(f.number));
       }
     });
   });
@@ -513,6 +513,120 @@ void main() {
       }
       expect(seen, isNotEmpty);
     });
+
+    test('행운 기운(용신): 신강이면 식상·재성·관성, 신약이면 비겁·인성 중 가장 약한 무리', () {
+      // s2000: 신강, 식상 0 · 재성 2 · 관성 1 → 식상(흙이 만드는 금)
+      expect(s2000.luckyElem, 3);
+      for (final (s, _) in people) {
+        final w = groupPower(s);
+        final g = elemGroup(s.me, s.luckyElem);
+        expect(helps(isStrong(s), g), isTrue);
+        for (var o = 0; o < 5; o++) {
+          if (helps(isStrong(s), o)) expect(w[g], lessThanOrEqualTo(w[o]));
+        }
+      }
+    });
+
+    test('신살 표: 역마 寅亥申巳 · 도화 酉午卯子 · 화개 辰丑戌未 · 천을귀인', () {
+      // 申子辰 / 巳酉丑 / 寅午戌 / 亥卯未
+      for (final (zs, travel, peach, art) in [([8, 0, 4], 2, 9, 4), ([5, 9, 1], 11, 6, 1), ([2, 6, 10], 8, 3, 10), ([11, 3, 7], 5, 0, 7)]) {
+        for (final z in zs) {
+          expect(travelOf(z), travel, reason: zhiHanja[z]);
+          expect(peachOf(z), peach, reason: zhiHanja[z]);
+          expect(artOf(z), art, reason: zhiHanja[z]);
+        }
+      }
+      // 甲戊庚 丑未, 乙己 子申, 丙丁 亥酉, 辛 寅午, 壬癸 卯巳
+      const noble = {0: {1, 7}, 4: {1, 7}, 6: {1, 7}, 1: {0, 8}, 5: {0, 8}, 2: {9, 11}, 3: {9, 11}, 7: {2, 6}, 8: {3, 5}, 9: {3, 5}};
+      for (final e in noble.entries) {
+        expect(nobleOf[e.key].toSet(), e.value, reason: ganHanja[e.key]);
+      }
+      // s2000 己卯 丙子 戊午 戊午: 卯년 도화 子(달) 있음, 午날 역마 申·화개 戌 없음, 戊 귀인 丑未 없음
+      expect(starsOf(s2000), [1]);
+    });
+
+    test('삼재: 2022~24 원숭이·쥐·용, 2025~27 돼지·토끼·양 (들·눌·날 순서)', () {
+      for (final z in [8, 0, 4]) {
+        expect([for (var y = 2021; y <= 2025; y++) samjaeOf(z, yearPillar(y).zhi)], [null, 0, 1, 2, null]);
+      }
+      for (final z in [11, 3, 7]) {
+        expect([for (var y = 2025; y <= 2028; y++) samjaeOf(z, yearPillar(y).zhi)], [0, 1, 2, null]);
+      }
+    });
+
+    test('앞으로 5년: 해가 이어지고, 충이면 부딪히는 해 · 삼재면 삼재 문구', () {
+      for (final (s, male) in people) {
+        final ys = nextYears(s, male, 2026);
+        expect([for (final y in ys) y.year], [2026, 2027, 2028, 2029, 2030]);
+        for (final y in ys) {
+          final f = yearFortune(s, male, y.year);
+          expect(y.score, f.total);
+          expect(y.samjae, samjaeOf(s.pillars[0]!.zhi, f.pillar.zhi));
+          if (f.clash) expect(y.title, contains('부딪히는'));
+          if (!f.clash && y.samjae != null) expect(y.title, contains('삼재'));
+        }
+      }
+    });
+
+    test('미래의 짝: 하는 일·분위기는 연인 별 오행, 인연 오는 해는 연인 별·도화·합인 해', () {
+      final f = mateOf(s2000, false, 2026), m = mateOf(s2000, true, 2026);
+      expect(f.jobs, contains('교육')); // 여자 → 나무
+      expect(m.jobs, contains('연구')); // 남자 → 물
+      expect(f.dating, '기대어 쉬는 연애'); // 일지 午 본기 丁 = 인성
+      for (final (s, male) in people) {
+        final mate = mateOf(s, male, 2026);
+        expect(mate.years.length, lessThanOrEqualTo(3));
+        for (final y in mate.years) {
+          final p = yearPillar(y);
+          expect(y, inInclusiveRange(2026, 2035));
+          expect(
+            tenGodGroup(s.me, p.gan) == (male ? 2 : 3) ||
+                {peachOf(s.pillars[0]!.zhi), peachOf(s.day.zhi)}.contains(p.zhi) ||
+                isHarmony(s.day.zhi, p.zhi),
+            isTrue,
+          );
+        }
+      }
+    });
+
+    test('평생 재물 흐름: 4시기 30~99, 재성 10년은 신강이면 +10 · 신약이면 −4', () {
+      for (var y = 1960; y < 2010; y += 7) {
+        for (final male in [true, false]) {
+          final w = wealthFlow(Profile('a', male, DateTime(y, 3, 10, 9), true));
+          expect(w.length, 4);
+          for (final v in w) {
+            expect(v, inInclusiveRange(30, 99));
+          }
+        }
+      }
+      // 초년(0~19세)이 한 10년 흐름 안에 다 들어가는 사람을 찾아 손 계산과 비교
+      for (var y = 1960; y < 2010; y++) {
+        final p = Profile('a', y.isEven, DateTime(y, 6, 15, 9), true);
+        final l = lifeLuck(p);
+        if (l.first.startAge != 0 || l.first.endAge < 9) continue;
+        final strong = isStrong(Saju.of(p));
+        int m(LifeLuck x) => x.score + (x.group == 2 ? (strong ? 10 : -4) : 0) + (x.group == 1 && strong ? 4 : 0);
+        final want = ([for (var a = 0; a < 20; a++) m(l.firstWhere((x) => a <= x.endAge))].reduce((a, b) => a + b) / 20).round();
+        expect(wealthFlow(p)[0], want.clamp(30, 99));
+      }
+    });
+
+    test('새 문구에도 명리 용어가 없다', () {
+      final texts = [
+        ...starInfo.expand((e) => [e.$1, e.$2]),
+        ...elemNeed,
+        for (final (s, male) in people) ...[
+          ...nextYears(s, male, 2026).map((y) => y.title),
+          ...mateOf(s, male, 2026).jobs,
+          ...mateOf(s, male, 2026).mood,
+          mateOf(s, male, 2026).dating,
+        ],
+      ];
+      for (final t in texts) {
+        for (final w in ['비겁', '식상', '재성', '관성', '인성', '십신', '대운', '신강', '신약', '일간', '일지', '도화', '지장간', '역마', '화개', '귀인', '용신']) {
+          expect(t.contains(w), isFalse, reason: '"$w" in $t');
+        }
+      }
+    });
   });
 }
-

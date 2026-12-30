@@ -104,6 +104,14 @@ class Saju {
     return c.indexOf(c.reduce((a, b) => a < b ? a : b));
   }
 
+  /// 행운 기운(억부 용신): 신강이면 식상·재성·관성, 신약이면 비겁·인성 가운데 가장 약한 무리의 오행
+  int get luckyElem {
+    final w = groupPower(this);
+    final strong = w[0] + w[4] >= w[1] + w[2] + w[3];
+    final g = [for (var g = 0; g < 5; g++) if (helps(strong, g)) g].reduce((a, b) => w[b] < w[a] ? b : a);
+    return (ganElem(me) + g) % 5;
+  }
+
   /// 가장 많은 오행 = 넘치는 기운
   int get strongElem {
     final c = elemCount;
@@ -140,7 +148,7 @@ Fortune todayFortune(Saju s, DateTime now, [bool male = false]) {
   final harmony = _harmony[s.day.zhi] == t.zhi;
   final seed = now.year * 372 + now.month * 31 + now.day + s.me * 7 + s.day.zhi;
   final score = dayScore(s, male, now);
-  final w = s.weakElem;
+  final w = s.luckyElem;
   return Fortune(
     score,
     tenGodName(s.me, t.gan),
@@ -202,13 +210,22 @@ const elemMany = [
   '생각이 깊고 눈치가 빨라요. 대신 생각만 하다 미루기 쉬워요.',
 ];
 
-/// 오행이 부족할 때 성격과 채우는 법(_color · _luckyItem 에 있는 것만 권한다)
+/// 오행이 부족할 때 성격
 const elemLack = [
-  '새로 시작하는 게 망설여져요. 초록색이나 초록 화분으로 채워 봐요.',
-  '속마음을 잘 안 꺼내요. 빨간색이나 향초로 채워 봐요.',
-  '마음이 자주 흔들려요. 노란색이나 도자기 컵으로 채워 봐요.',
-  '맺고 끊는 게 어려워요. 흰색이나 은반지로 채워 봐요.',
-  '쉬어 가는 걸 자꾸 잊어요. 남색이나 텀블러로 채워 봐요.',
+  '새로 시작하는 게 망설여져요.',
+  '속마음을 잘 안 꺼내요.',
+  '마음이 자주 흔들려요.',
+  '맺고 끊는 게 어려워요.',
+  '쉬어 가는 걸 자꾸 잊어요.',
+];
+
+/// 행운 기운을 채우는 법(_color · _luckyItem 에 있는 것만 권한다)
+const elemNeed = [
+  '나무 기운이 내 균형을 잡아 줘요. 초록색이나 초록 화분을 가까이 해 봐요.',
+  '불 기운이 내 균형을 잡아 줘요. 빨간색이나 향초를 가까이 해 봐요.',
+  '흙 기운이 내 균형을 잡아 줘요. 노란색이나 도자기 컵을 가까이 해 봐요.',
+  '금 기운이 내 균형을 잡아 줘요. 흰색이나 은반지를 가까이 해 봐요.',
+  '물 기운이 내 균형을 잡아 줘요. 남색이나 텀블러를 가까이 해 봐요.',
 ];
 
 /// 일간별 성격: (무엇 같은 사람, 설명). 갑·을·병… 순서
@@ -350,7 +367,7 @@ PeriodFortune fortuneFor(Saju s, bool male, Pillar p, String label, int seed) {
     tenGodName(s.me, p.gan),
     total,
     areas,
-    [_luckyFood[weak][r % 4], _luckyItem[weak][(r ~/ 4) % 3]],
+    [_luckyFood[s.luckyElem][r % 4], _luckyItem[s.luckyElem][(r ~/ 4) % 3]],
     _caution[strong][(r ~/ 12) % 3],
     clash,
     harmony,
@@ -803,5 +820,132 @@ List<LifeLuck> lifeLuck(Profile p) {
         return LifeLuck(pl, g, s.me, d.getStartYear(), d.getEndYear(), d.getStartYear() - born,
             d.getEndYear() - born, score, good);
       }(),
+  ];
+}
+
+// ───────────── 타고난 별(신살) ─────────────
+
+/// 역마 글자: 삼합 그룹(지지 % 4)별 寅亥申巳. 삼재가 시작되는 해의 지지와 같다
+int travelOf(int zhi) => const [2, 11, 8, 5][zhi % 4];
+
+/// 화개 글자: 辰丑戌未
+int artOf(int zhi) => const [4, 1, 10, 7][zhi % 4];
+
+/// 천을귀인: 일간별 지지 두 개(甲戊庚 丑未 · 乙己 子申 · 丙丁 亥酉 · 辛 寅午 · 壬癸 巳卯)
+const nobleOf = [[1, 7], [0, 8], [11, 9], [11, 9], [1, 7], [0, 8], [1, 7], [2, 6], [5, 3], [5, 3]];
+
+const starInfo = [
+  ('이동 별', '한곳에 머물기보다 움직일 때 운이 열려요. 여행·출장·이사·해외와 인연이 깊어요.'),
+  ('인기 별', '사람들 눈에 잘 띄고 호감을 얻기 쉬워요. 꾸미고 보여 주는 일에서 빛나요.'),
+  ('몰입 별', '혼자 깊이 파고드는 힘이 있어요. 공부·예술처럼 오래 붙잡는 일과 잘 맞아요.'),
+  ('도움 별', '어려울 때 손 내밀어 주는 사람이 꼭 나타나요. 혼자 끙끙대지 말고 먼저 물어봐요.'),
+];
+
+/// 사주에 있는 별 번호(starInfo 순서). 역마·도화·화개는 해·날 지지 기준, 그 글자가 다른 기둥에 있으면.
+List<int> starsOf(Saju s) {
+  final ps = s.pillars;
+  bool has(int Function(int) target) => [0, 2].any((i) {
+        final t = target(ps[i]!.zhi);
+        return [for (final (j, p) in ps.indexed) if (j != i && p != null) p.zhi].contains(t);
+      });
+  final zhis = ps.whereType<Pillar>().map((p) => p.zhi);
+  return [
+    if (has(travelOf)) 0,
+    if (has(peachOf)) 1,
+    if (has(artOf)) 2,
+    if (nobleOf[s.me].any(zhis.contains)) 3,
+  ];
+}
+
+// ───────────── 미래의 짝 ─────────────
+
+class Mate {
+  final List<String> jobs, mood;
+  final String dating;
+  final List<int> years; // 인연이 들어오는 해
+  const Mate(this.jobs, this.mood, this.dating, this.years);
+}
+
+/// 연인 별 오행별 하는 일 · 분위기
+const _mateJobs = [['교육', '기획', '디자인'], ['방송', '마케팅', '요리'], ['건축', '공무원', '부동산'], ['금융', '의료', 'IT'], ['연구', '무역', '상담']];
+const _mateMood = [['곧은', '앞장서는'], ['밝은', '표현 잘하는'], ['듬직한', '한결같은'], ['똑 부러지는', '분명한'], ['차분한', '생각 깊은']];
+
+/// 배우자 자리(일지 본기) 십신 무리별 연애할 때 모습
+const _mateDating = ['친구 같은 연애', '다정한 연애', '계획하는 연애', '믿음직한 연애', '기대어 쉬는 연애'];
+
+/// 미래의 짝. 인연이 들어오는 해 = [from]년부터 10년 안에 세운 천간이 연인 별이거나,
+/// 세운 지지가 도화(해·날 기준)거나 일지와 합인 해, 앞에서 3개.
+Mate mateOf(Saju s, bool male, int from) {
+  final star = male ? 2 : 3;
+  final elem = (ganElem(s.me) + star) % 5;
+  final peach = {peachOf(s.pillars[0]!.zhi), peachOf(s.day.zhi)};
+  final years = [
+    for (var y = from; y < from + 10; y++)
+      if (tenGodGroup(s.me, yearPillar(y).gan) == star ||
+          peach.contains(yearPillar(y).zhi) ||
+          isHarmony(s.day.zhi, yearPillar(y).zhi))
+        y,
+  ].take(3).toList();
+  return Mate(_mateJobs[elem], _mateMood[elem], _mateDating[tenGodGroup(s.me, hiddenGan[s.day.zhi][0])], years);
+}
+
+// ───────────── 앞으로 5년 · 삼재 ─────────────
+
+/// 삼재: 띠(해 지지)의 역마 글자 해부터 3년. 0 들어오는 해, 1 한가운데, 2 나가는 해. 아니면 null
+int? samjaeOf(int birthZhi, int yearZhi) {
+  final k = (yearZhi - travelOf(birthZhi) + 12) % 12;
+  return k < 3 ? k : null;
+}
+
+const _samjaeText = ['삼재가 들어오는 해, 큰 시작은 미뤄요', '삼재 한가운데, 하던 일을 지켜요', '삼재가 나가는 해, 마무리를 잘해요'];
+
+class YearNote {
+  final int year, score;
+  final String title;
+  final int? samjae;
+  final bool clash;
+  const YearNote(this.year, this.score, this.title, this.samjae, this.clash);
+}
+
+/// [from]년부터 5년. 제목 우선순위: 일지와 충 → 삼재 → 일지와 합 → 가장 좋은·약한 분야
+List<YearNote> nextYears(Saju s, bool male, int from) => [
+      for (var y = from; y < from + 5; y++)
+        () {
+          final f = yearFortune(s, male, y);
+          final sj = samjaeOf(s.pillars[0]!.zhi, f.pillar.zhi);
+          final best = f.areas.reduce((a, b) => b.score > a.score ? b : a);
+          final worst = f.areas.reduce((a, b) => b.score < a.score ? b : a);
+          final title = f.clash
+              ? '크게 부딪히는 해, 이사·계약은 한 번 더 확인해요'
+              : sj != null
+                  ? _samjaeText[sj]
+                  : f.harmony
+                      ? '손잡는 기운, 새 인연과 기회가 오는 해'
+                      : f.total >= 70
+                          ? '${best.area.ko}운이 밝은 해'
+                          : '${best.area.ko}운은 밝고 ${worst.area.ko}운은 조심';
+          return YearNote(y, f.total, title, sj, f.clash);
+        }(),
+    ];
+
+// ───────────── 평생 재물 흐름 ─────────────
+
+const wealthLabel = ['초년', '청년', '중년', '말년'];
+const wealthAges = ['19세까지', '20~39세', '40~59세', '60세부터'];
+const _wealthRange = [(0, 19), (20, 39), (40, 59), (60, 79)];
+
+/// 시기별 재물 점수 4개. 그 나이를 지나는 10년 흐름 점수에
+/// 재성(신강 +10 · 신약 −4)과 식상(신강이면 재물을 낳아 +4)을 더해 나이별로 평균 낸다.
+List<int> wealthFlow(Profile p) {
+  final s = Saju.of(p);
+  final strong = isStrong(s);
+  final lucks = lifeLuck(p);
+  int at(int age) {
+    final l = lucks.firstWhere((l) => age <= l.endAge, orElse: () => lucks.last);
+    return l.score + (l.group == 2 ? (strong ? 10 : -4) : 0) + (l.group == 1 && strong ? 4 : 0);
+  }
+  return [
+    for (final (a, b) in _wealthRange)
+      ([for (var age = a; age <= b; age++) at(age)].reduce((x, y) => x + y) / (b - a + 1)).round().clamp(30, 99),
   ];
 }

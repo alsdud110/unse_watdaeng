@@ -1510,7 +1510,7 @@ class _TodayTabState extends State<_TodayTab> {
                   caption: '${now.month}월 ${now.day}일',
                   intro: dog.say(f.general),
                   extraLucky: [('숫자', '${f.number}'), ('방향', f.direction)],
-                  weak: saju.weakElem,
+                  lucky: saju.luckyElem,
                 ),
         ),
         if (!thinking) ...[
@@ -1563,14 +1563,14 @@ class _FortuneBody extends StatelessWidget {
   final String headline, caption;
   final String? intro;
   final List<(String, String)> extraLucky;
-  final int weak;
+  final int lucky;
   const _FortuneBody(
     this.pf, {
     required this.headline,
     required this.caption,
     this.intro,
     this.extraLucky = const [],
-    required this.weak,
+    required this.lucky,
   });
 
   @override
@@ -1610,8 +1610,8 @@ class _FortuneBody extends StatelessWidget {
         _Section('행운 챙기기', [
           _Power(
             extraLucky.isEmpty ? '채울 기운' : '오늘 채울 기운',
-            weak,
-            '${luckyColor(weak)}이 행운을 불러요.',
+            lucky,
+            '${luckyColor(lucky)}이 행운을 불러요.',
           ),
           const SizedBox(height: 16),
           const Divider(),
@@ -1741,7 +1741,7 @@ class _MoreTab extends StatelessWidget {
     String? mood,
   }) => _PeriodPage(
     dog: dog,
-    weak: saju.weakElem,
+    lucky: saju.luckyElem,
     title: title,
     pf: pf,
     caption: caption ?? pf.periodLabel,
@@ -1910,11 +1910,11 @@ class _PeriodPage extends StatelessWidget {
   final Dog dog;
   final String title, caption;
   final PeriodFortune pf;
-  final int weak;
+  final int lucky;
   final String? mood; // 없으면 점수에 맞는 표정
   const _PeriodPage({
     this.mood,
-    required this.weak,
+    required this.lucky,
     required this.dog,
     required this.title,
     required this.pf,
@@ -1944,7 +1944,7 @@ class _PeriodPage extends StatelessWidget {
             pf,
             headline: dayTier(pf.total).replaceFirst(RegExp(r'날$'), '흐름'),
             caption: caption,
-            weak: weak,
+            lucky: lucky,
           ),
           const _Footnote(),
         ],
@@ -1957,7 +1957,7 @@ class _PeriodPage extends StatelessWidget {
 Widget _dayPage(Dog dog, Profile profile, DateTime d, {String? title}) =>
     _PeriodPage(
       dog: dog,
-      weak: Saju.of(profile).weakElem,
+      lucky: Saju.of(profile).luckyElem,
       title: title ?? '${d.month}월 ${d.day}일 운세',
       pf: dayFortune(Saju.of(profile), profile.male, d),
       caption: '${d.month}월 ${d.day}일',
@@ -2096,12 +2096,21 @@ class _LifePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final nature = natureOf(saju);
     final love = loveOf(saju, profile.male);
+    final mate = mateOf(saju, profile.male, now.year);
+    final stars = starsOf(saju);
     final lucks = lifeLuck(profile);
+    final wealth = wealthFlow(profile);
+    final years = nextYears(saju, profile.male, now.year);
     final cur = lucks.firstWhere(
       (l) => l.startYear <= now.year && now.year <= l.endYear,
       orElse: () => lucks.first,
     );
     final started = cur.startYear <= now.year;
+    final rich = wealth.indexOf(wealth.reduce(max));
+    final lean = wealth.indexOf(wealth.reduce(min));
+    // 빨강은 조심할 게 없는 해 가운데 가장 좋은 하나에만
+    final calm = years.where((y) => y.samjae == null && !y.clash);
+    final bestYear = calm.isEmpty ? null : calm.reduce((a, b) => b.score > a.score ? b : a);
     const body = TextStyle(fontSize: 16, height: 1.6);
     const note = TextStyle(fontSize: 12, color: _inkSoft);
     return Scaffold(
@@ -2133,6 +2142,18 @@ class _LifePage extends StatelessWidget {
             const SizedBox(height: 8),
             FlowText(nature.why, style: note),
           ]),
+          _Section('타고난 별', [
+            if (stars.isEmpty)
+              const FlowText('한쪽으로 튀는 별 없이 고르게 갖춘 사주예요. 어디서든 무난하게 어울려요.', style: body)
+            else
+              for (final (i, k) in stars.indexed) ...[
+                if (i > 0) const Divider(height: 24),
+                FlowText(starInfo[k].$1, style: _serif(20)),
+                const SizedBox(height: 4),
+                FlowText(starInfo[k].$2, style: body),
+              ],
+          ]),
+          _DogPanel(dog, 'love', dog.say('이제 연애 얘기도 해 볼까요?')),
           _Section('연애 스타일', [
             FlowText(love.title, style: _serif(28)),
             const SizedBox(height: 8),
@@ -2143,7 +2164,8 @@ class _LifePage extends StatelessWidget {
               const SizedBox(height: 8),
               FlowText(love.charm!, style: body),
             ],
-            const SizedBox(height: 20),
+          ]),
+          _Section('미래의 짝', [
             Row(
               children: [
                 Image.asset(_elemIcon(love.partnerElem), width: 56, height: 56),
@@ -2152,7 +2174,6 @@ class _LifePage extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const FlowText('끌리는 사람', style: _soft),
                       FlowText(partnerOf[love.partnerElem], style: _serif(20)),
                       FlowText(
                         '${elemKo[love.partnerElem]} 기운이 많은 사람과 잘 맞아요',
@@ -2163,6 +2184,30 @@ class _LifePage extends StatelessWidget {
                 ),
               ],
             ),
+            const SizedBox(height: 16),
+            _Tags('하는 일', mate.jobs),
+            _Tags('분위기', mate.mood),
+            _Tags('연애할 때', [mate.dating]),
+            if (mate.years.isNotEmpty)
+              _Tags('인연이 오는 해', [for (final y in mate.years) '$y년'], first: true),
+          ]),
+          _DogPanel(dog, 'money', dog.say('돈 얘기는 귀를 쫑긋 세우고 들어요!'), right: true),
+          _Section('평생 재물 흐름', [
+            FlowText('가장 크게 불어나는 때', style: _soft),
+            const SizedBox(height: 4),
+            FlowText('${wealthLabel[rich]} · ${wealthAges[rich]}', style: _serif(28)),
+            const SizedBox(height: 16),
+            _WealthChart(wealth, best: rich),
+            const SizedBox(height: 16),
+            FlowText(
+              rich == lean
+                  ? '평생 재물이 고르게 들어와요.'
+                  : '${wealthLabel[lean]}에는 크게 벌기보다 새는 돈을 막는 데 힘을 써요. '
+                      '그때 모아 둔 게 ${wealthLabel[rich]}에 크게 불어나요.',
+              style: body,
+            ),
+            const SizedBox(height: 8),
+            const FlowText('10년마다 바뀌는 큰 흐름에서 재물 기운만 따로 모았어요.', style: note),
           ]),
           _Section('평생 운 흐름', [
             FlowText(
@@ -2189,8 +2234,194 @@ class _LifePage extends StatelessWidget {
               style: note,
             ),
           ]),
+          _DogPanel(dog, 'think', dog.say('가까운 5년은 제가 꼼꼼히 짚어 줄게요.')),
+          _Section('앞으로 5년', [
+            for (final (i, y) in years.indexed) ...[
+              if (i > 0) const Divider(),
+              _YearRow(y, ddi[yearPillar(y.year).zhi], best: identical(y, bestYear)),
+            ],
+            const SizedBox(height: 8),
+            const FlowText('삼재는 띠마다 12년에 한 번, 3년씩 조심하라는 때예요.', style: note),
+          ]),
           const _Footnote(),
         ],
+      ),
+    );
+  }
+}
+
+/// 웹툰 칸처럼 끼어드는 강아지 한 컷: 말풍선 + 작은 강아지(소품 표정). 왼쪽·오른쪽을 번갈아 둔다.
+class _DogPanel extends StatelessWidget {
+  final Dog dog;
+  final String mood, text;
+  final bool right;
+  const _DogPanel(this.dog, this.mood, this.text, {this.right = false});
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 32),
+    child: Column(
+      crossAxisAlignment: right ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 280),
+          child: SpeechBubble(text),
+        ),
+        LivelyDog(dog, size: 112, mood: mood),
+      ],
+    ),
+  );
+}
+
+/// 이름 + 테두리 칩 줄. [first] 면 첫 칩만 인주색(목록에서 가장 좋은 하나).
+class _Tags extends StatelessWidget {
+  final String label;
+  final List<String> tags;
+  final bool first;
+  const _Tags(this.label, this.tags, {this.first = false});
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 12),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FlowText(label, style: const TextStyle(fontSize: 12, color: _inkSoft)),
+        const SizedBox(height: 4),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (i, t) in tags.indexed)
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+                decoration: BoxDecoration(
+                  border: Border.all(color: first && i == 0 ? _seal : _ink),
+                  borderRadius: _corner,
+                ),
+                child: FlowText(
+                  t,
+                  style: TextStyle(fontSize: 14, color: first && i == 0 ? _seal : _ink),
+                ),
+              ),
+          ],
+        ),
+      ],
+    ),
+  );
+}
+
+/// 초년·청년·중년·말년 재물 곡선. 가장 높은 때만 인주색 점.
+class _WealthChart extends StatelessWidget {
+  final List<int> values;
+  final int best;
+  const _WealthChart(this.values, {required this.best});
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: [for (final (i, v) in values.indexed) '${wealthLabel[i]} $v점'].join(', '),
+    child: MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Column(
+        children: [
+          SizedBox(
+            height: 120,
+            width: double.infinity,
+            child: CustomPaint(painter: _WealthPainter(values, best)),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (final (i, l) in wealthLabel.indexed)
+                Expanded(
+                  child: Text(
+                    l,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 12, color: i == best ? _seal : _inkSoft),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class _WealthPainter extends CustomPainter {
+  final List<int> values;
+  final int best;
+  _WealthPainter(this.values, this.best);
+  @override
+  void paint(Canvas canvas, Size size) {
+    final lo = values.reduce(min) - 10, hi = values.reduce(max) + 6;
+    Offset at(int i) => Offset(
+      size.width * (i + 0.5) / values.length,
+      size.height * (1 - (values[i] - lo) / (hi - lo)),
+    );
+    canvas.drawLine(Offset(0, size.height), Offset(size.width, size.height), Paint()..color = _rule);
+    final path = Path()..moveTo(at(0).dx, at(0).dy);
+    for (var i = 1; i < values.length; i++) {
+      final a = at(i - 1), b = at(i);
+      final mx = (a.dx + b.dx) / 2;
+      path.cubicTo(mx, a.dy, mx, b.dy, b.dx, b.dy);
+    }
+    canvas.drawPath(
+      path,
+      Paint()
+        ..color = _ink
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2,
+    );
+    for (var i = 0; i < values.length; i++) {
+      canvas.drawCircle(at(i), i == best ? 6 : 4, Paint()..color = i == best ? _seal : _ink);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WealthPainter old) => old.values != values || old.best != best;
+}
+
+/// 앞으로 5년 한 줄: 해 · 띠 · 제목 · 점수 막대. 가장 좋은 해만 인주색.
+class _YearRow extends StatelessWidget {
+  final YearNote y;
+  final String animal;
+  final bool best;
+  const _YearRow(this.y, this.animal, {required this.best});
+  @override
+  Widget build(BuildContext context) {
+    final color = best ? _seal : _ink;
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 72,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${y.year}년', style: TextStyle(fontSize: 14, color: color)),
+                  Text('$animal띠 해', style: const TextStyle(fontSize: 12, color: _inkSoft)),
+                ],
+              ),
+            ),
+            Expanded(
+              child: FlowText(y.title, style: TextStyle(fontSize: 14, color: color)),
+            ),
+            const SizedBox(width: 8),
+            Container(
+              width: 64,
+              height: 4,
+              alignment: Alignment.centerLeft,
+              decoration: const BoxDecoration(color: _rule, borderRadius: _corner),
+              child: FractionallySizedBox(
+                widthFactor: y.score / 100,
+                child: Container(
+                  decoration: BoxDecoration(color: color, borderRadius: _corner),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2734,6 +2965,11 @@ class _SajuTab extends StatelessWidget {
             child: Divider(),
           ),
           _Power('부족한 기운', saju.weakElem, elemLack[saju.weakElem]),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Divider(),
+          ),
+          _Power('채우면 좋은 기운', saju.luckyElem, elemNeed[saju.luckyElem]),
           const SizedBox(height: 20),
           Wrap(
             spacing: 16,
